@@ -1,0 +1,11 @@
+{% extends "conference/base.html" %}
+{% load wagtailcore_tags %}
+
+{% block content %}
+<section class="section content-page">
+  <div class="container container--narrow">
+    <h2>{{ page.title }}</h2>
+    {% for block in page.body %}{% include_block block %}{% endfor %}
+  </div>
+</section>
+{% endblock %}

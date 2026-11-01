@@ -1,0 +1,388 @@
+{% extends "conference/base.html" %}
+{% load static %}
+
+{% block content %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&family=Playfair+Display:wght@600;700;800&display=swap">
+<style>
+/* Layout: one reading column; sticky day switcher; each day is a time rail (left) + session stack (right). Palette and faces follow visualisingclimate.com. */
+#vc-program{
+  --bg:#FFFFFF; --panel:#F3EBF5; --panel-2:#FAF7FB; --line:#E4DAE7;
+  --text:#2b2226; --muted:#585063; --crimson:#8E1928; --crimson-dark:#690D25; --crimson-darkest:#3E1421; --link:#3D7AB8;
+  --science:#2F6BA8; --media:#8E1928; --art:#6E3A86;
+  --science-soft:#E6EEF7; --media-soft:#F6E6E9; --art-soft:#EFE6F3;
+  --star:#C0292A; --now:#1F7A4D; --now-soft:#E2F2E9;
+  --display:"Playfair Display", Georgia, "Times New Roman", serif;
+  --body:"Nunito Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --radius:10px;
+}
+
+#vc-program{ background:var(--bg); color:var(--text); font-family:var(--body); font-size:16px; line-height:1.55; padding-inline:16px; padding-block:28px 64px }
+#vc-program *{ box-sizing:border-box }
+#vc-program .wrap{ max-width:880px; margin:0 auto }
+#vc-program button{ font:inherit; color:inherit }
+#vc-program :focus-visible{ outline:3px solid color-mix(in srgb, var(--crimson) 45%, transparent); outline-offset:2px; border-radius:6px }
+
+/* Header */
+#vc-program .eyebrow{ font-size:.78rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--crimson) }
+#vc-program h1{ font-family:var(--display); font-weight:800; color:var(--crimson-darkest); font-size:clamp(2rem,6vw,2.8rem); line-height:1.1; margin:.35rem 0 .6rem; text-wrap:balance }
+#vc-program .lede{ color:var(--muted); max-width:62ch; margin:0 }
+#vc-program .keys{ display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:14px; font-size:.86rem; color:var(--muted) }
+#vc-program .keys span{ display:inline-flex; align-items:center; gap:7px }
+#vc-program .sw{ width:10px; height:10px; border-radius:50% }
+
+/* Day switcher */
+#vc-program .days{ position:sticky; top:env(safe-area-inset-top,0px); z-index:5; background:var(--bg); padding-block:14px 10px; margin-top:22px; border-bottom:1px solid var(--line) }
+#vc-program .daytabs{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+#vc-program .daytab{ text-align:left; background:var(--panel-2); border:1px solid var(--line); border-radius:var(--radius); padding:10px 12px; cursor:pointer; display:grid; gap:1px; min-width:0 }
+#vc-program .daytab .d{ font-size:.78rem; color:var(--muted); font-weight:600 }
+#vc-program .daytab .s{ font-family:var(--display); font-weight:700; font-size:1.2rem; line-height:1.2 }
+#vc-program .daytab[aria-selected="true"]{ background:var(--c-soft); border-color:var(--c); box-shadow:inset 0 -3px 0 var(--c) }
+#vc-program .daytab[aria-selected="true"] .s{ color:var(--c) }
+#vc-program [data-stream="Science"]{ --c:var(--science); --c-soft:var(--science-soft) }
+#vc-program [data-stream="Media"]{ --c:var(--media); --c-soft:var(--media-soft) }
+#vc-program [data-stream="Art"]{ --c:var(--art); --c-soft:var(--art-soft) }
+
+/* Tools */
+#vc-program .tools{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px }
+#vc-program .search{ flex:1 1 220px; min-width:0; position:relative }
+#vc-program .search input{ width:100%; font:inherit; font-size:.95rem; color:var(--text); background:var(--panel-2); border:1px solid var(--line); border-radius:999px; padding:8px 14px 8px 36px }
+#vc-program .search svg{ position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; stroke:var(--muted); fill:none; stroke-width:2 }
+#vc-program .chips{ display:flex; flex-wrap:wrap; gap:6px }
+#vc-program .chip{ border:1px solid var(--line); background:var(--bg); border-radius:999px; padding:6px 12px; font-size:.85rem; font-weight:600; cursor:pointer; color:var(--muted) }
+#vc-program .chip[aria-pressed="true"]{ background:var(--crimson-dark); border-color:var(--crimson-dark); color:var(--bg) }
+
+/* Day heading */
+#vc-program .dayhead{ margin:28px 0 6px; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px }
+#vc-program .dayhead h2{ font-family:var(--display); font-weight:700; font-size:1.55rem; margin:0; color:var(--c) }
+#vc-program .dayhead p{ margin:0; color:var(--muted); font-size:.92rem }
+
+/* Timeline */
+#vc-program ol.tl{ list-style:none; margin:0; padding:0; display:grid; gap:0 }
+#vc-program .row{ display:grid; grid-template-columns:92px minmax(0,1fr); gap:14px; padding-block:10px; border-top:1px solid var(--line) }
+#vc-program .row.cont{ border-top-color:transparent; padding-top:0 }
+#vc-program .time{ font-variant-numeric:tabular-nums; font-weight:700; font-size:.95rem; line-height:1.35; padding-top:2px }
+#vc-program .time small{ display:block; font-weight:400; color:var(--muted); font-size:.8rem }
+#vc-program .row.cont .time{ visibility:hidden }
+/* Workshops: always their own row, set apart from the Main hall talks above and below */
+#vc-program .row.ws{ padding-block:18px; border-top:1px solid var(--line) }
+#vc-program .row.ws + .row{ border-top:1px solid var(--line); padding-top:10px }
+#vc-program .row.ws .time{ visibility:visible; color:var(--c) }
+#vc-program .meta .where{ color:var(--muted) }
+
+#vc-program .interlude{ color:var(--muted); font-size:.95rem; padding-top:2px; display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline }
+#vc-program .interlude b{ color:var(--text); font-weight:600 }
+
+#vc-program .card{ border-radius:var(--radius); min-width:0 }
+#vc-program .card.feature{ background:var(--c-soft); padding:14px 16px }
+#vc-program .card.parallel{ border:1px dashed var(--c); padding:12px 14px; background:var(--panel-2) }
+#vc-program .card.live{ box-shadow:0 0 0 2px var(--now) }
+#vc-program .meta{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:4px; font-size:.74rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted) }
+#vc-program .meta .t{ color:var(--c) }
+#vc-program .meta .room{ background:var(--c); color:var(--bg); border-radius:4px; padding:1px 7px; letter-spacing:.06em }
+#vc-program .meta .nowpill{ background:var(--now); color:var(--bg); border-radius:4px; padding:1px 7px }
+#vc-program .head{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:start }
+#vc-program .title{ all:unset; cursor:pointer; display:block; font-weight:700; font-size:1.05rem; line-height:1.35; color:var(--text); text-wrap:pretty }
+#vc-program .title:hover{ color:var(--c) }
+#vc-program .title .caret{ display:inline-block; width:.6em; margin-left:.35em; color:var(--muted); transition:transform .15s }
+#vc-program [aria-expanded="true"] .caret{ transform:rotate(90deg) }
+#vc-program .feature .title{ font-family:var(--display); font-size:1.35rem; font-weight:700 }
+#vc-program .who{ margin-top:2px; color:var(--muted); font-size:.95rem }
+#vc-program .who b{ color:var(--text); font-weight:600 }
+#vc-program .star{ background:none; border:0; cursor:pointer; padding:2px; line-height:0; color:var(--muted) }
+#vc-program .star svg{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8 }
+#vc-program .star[aria-pressed="true"]{ color:var(--star) }
+#vc-program .star[aria-pressed="true"] svg{ fill:currentColor }
+#vc-program .abs{ margin-top:10px; font-size:.95rem; max-width:68ch }
+#vc-program .abs p{ margin:0 0 .7em }
+#vc-program .abs .foot{ display:flex; flex-wrap:wrap; gap:6px 14px; font-size:.82rem; color:var(--muted) }
+#vc-program .abs .foot button{ background:none; border:0; padding:0; color:var(--link); cursor:pointer; font-weight:600 }
+#vc-program .phase{ font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:1px 6px }
+
+/* Paper session */
+#vc-program .papers{ margin-top:8px; display:grid; gap:0; border-left:2px solid var(--line); padding-left:14px }
+#vc-program .paper{ padding-block:8px; display:grid; grid-template-columns:54px minmax(0,1fr) auto; gap:10px; align-items:start }
+#vc-program .paper + .paper{ border-top:1px solid var(--line) }
+#vc-program .paper .pt{ font-variant-numeric:tabular-nums; font-size:.85rem; color:var(--muted); padding-top:2px }
+#vc-program .paper .title{ font-size:.98rem }
+
+#vc-program .panel{ margin:2px 0 14px; display:grid; gap:4px }
+#vc-program .panel h5{ margin:0 0 2px; font-size:.74rem; letter-spacing:.08em; text-transform:uppercase; color:var(--c) }
+#vc-program .panel ul{ list-style:none; margin:0; padding:0; display:grid; gap:3px }
+#vc-program .panel li span, #vc-program .panel p{ color:var(--muted) }
+#vc-program .panel p{ margin:4px 0 0 }
+#vc-program .panel p span{ margin-right:.45em; font-size:.74rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--c) }
+#vc-program .panel b{ color:var(--text); font-weight:600 }
+#vc-program .soon{ font-weight:700; color:var(--crimson) }
+
+#vc-program .empty{ padding:28px 0; color:var(--muted) }
+#vc-program .note{ margin-top:36px; font-size:.84rem; color:var(--muted); border-top:1px solid var(--line); padding-top:14px }
+
+/* Icon guard: the host site styles svg/path/button globally; pin the programme's icons so outside rules can't repaint them */
+#vc-program .search svg circle, #vc-program .search svg path{ fill:none!important; stroke:var(--muted)!important; stroke-width:2!important }
+#vc-program button.star{ background:none!important; border:0!important; box-shadow:none!important; color:var(--muted)!important }
+#vc-program button.star[aria-pressed="true"]{ color:var(--star)!important }
+#vc-program button.star svg, #vc-program button.star svg path{ fill:none!important; stroke:currentColor!important; stroke-width:1.8!important; stroke-linejoin:round!important; opacity:1!important; visibility:visible!important }
+#vc-program button.star[aria-pressed="true"] svg path{ fill:currentColor!important }
+
+@media (max-width:560px){
+  #vc-program .row{ grid-template-columns:62px minmax(0,1fr); gap:10px }
+  #vc-program .time small{ font-size:.75rem }
+  #vc-program .daytab{ padding:8px 9px }
+  #vc-program .daytab .s{ font-size:1.02rem }
+  #vc-program .paper{ grid-template-columns:44px minmax(0,1fr) auto }
+}
+@media (prefers-reduced-motion: reduce){ #vc-program *{ transition:none!important } }
+</style>
+
+<div id="vc-program">
+ <div class="wrap">
+  <header>
+   <div class="eyebrow">{{ edition.city }}, {{ edition.country }} · {{ edition.date_range }}</div>
+   <h1>{{ page.title }}</h1>
+   {% if page.intro %}<p class="lede">{{ page.intro }}</p>{% endif %}
+   <div class="keys">
+   {% for d in days %}<span><i class="sw" style="background:var(--{{ d.stream|lower }})"></i>{{ d.weekday }} · {{ d.stream }}</span>{% endfor %}
+   </div>
+  </header>
+
+  <div class="days">
+   <div class="daytabs" role="tablist" aria-label="Conference days" id="daytabs"></div>
+   <div class="tools">
+    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+     <input id="vc-q" type="search" placeholder="Search talks, speakers, topics" aria-label="Search the programme" autocomplete="off"></label>
+    <div class="chips" id="chips"></div>
+   </div>
+  </div>
+
+  <main id="vc-list" aria-live="polite"></main>
+  {% if page.footnote %}<p class="note">{{ page.footnote }}</p>{% endif %}
+ </div>
+</div>
+
+{{ program|json_script:"vc-program-data" }}
+<script>
+(function(){
+const SHOW_PHASES = false; // set to true to show the thematic phase (Seeing, Feeling, Questioning, Co-creating, Acting) on each talk
+
+const DATA = JSON.parse(document.getElementById("vc-program-data").textContent);
+const SESSIONS = DATA.sessions;
+const DAYS = DATA.days;
+const AFFIL = DATA.affil;
+const TZ = DATA.timezone;
+const PFX = DATA.storage_prefix;
+const FILTERS = [["all","All"],["Talk","Talks"],["Workshop","Workshops"],["Paper","Papers"],["mine","My programme"]];
+
+const $ = (s,el=document)=>el.querySelector(s);
+const esc = s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const mins = t=>{const [h,m]=t.split(":").map(Number);return h*60+m};
+const dur = s=>mins(s.end)-mins(s.start);
+const key = s=>s.id ? "s"+s.id : "d"+s.day+"-"+s.start.replace(":","")+"-"+s.title.toLowerCase().replace(/[^a-z]+/g,"-").slice(0,20);
+
+let stars = new Set();
+try{ stars = new Set(JSON.parse(localStorage.getItem(PFX+"-stars")||"[]")) }catch(e){}
+const saveStars = ()=>{ try{ localStorage.setItem(PFX+"-stars",JSON.stringify([...stars])) }catch(e){} };
+
+const state = {day:1, filter:"all", q:"", open:new Set()};
+try{ const d=+localStorage.getItem(PFX+"-day"); if(d>=1&&d<=3) state.day=d }catch(e){}
+
+// Live "now" in the conference time zone during the conference
+function confNow(){
+  try{
+    const p = new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());
+    const g = t=>p.find(x=>x.type===t).value;
+    return {date:`${g("year")}-${g("month")}-${g("day")}`, m:(+g("hour")%24)*60+ +g("minute")};
+  }catch(e){ return null }
+}
+const now = confNow();
+const today = now && DAYS.find(d=>d.iso===now.date);
+if(today) state.day = today.n;
+const isLive = s=> today && s.day===today.n && now.m>=mins(s.start) && now.m<mins(s.end);
+
+// Deep link: #s38 opens that session
+function fromHash(){
+  const h = decodeURIComponent(location.hash.slice(1));
+  if(!h) return;
+  const s = SESSIONS.find(x=>key(x)===h);
+  if(s){ state.day=s.day; state.open.add(h); state.q=""; state.filter="all"; $("#vc-q").value=""; render(); setTimeout(()=>{ const el=document.getElementById(h); el && el.scrollIntoView({block:"start"}) },60) }
+}
+
+// Day tabs
+const tabs = $("#daytabs");
+tabs.innerHTML = DAYS.map(d=>`<button class="daytab" role="tab" data-stream="${d.stream}" data-day="${d.n}" id="vc-tab-${d.n}"><span class="d">${d.label}</span><span class="s">${d.stream}</span></button>`).join("");
+tabs.addEventListener("click",e=>{ const b=e.target.closest(".daytab"); if(!b) return; state.day=+b.dataset.day; try{localStorage.setItem(PFX+"-day",state.day)}catch(e){} render(); window.scrollTo({top:Math.min(window.scrollY, $("#vc-program .days").offsetTop), behavior:"smooth"}) });
+
+// Filter chips
+const chips = $("#chips");
+function drawChips(){
+  chips.innerHTML = FILTERS.map(([v,l])=>`<button class="chip" aria-pressed="${state.filter===v}" data-f="${v}">${l}${v==="mine"&&stars.size?` (${stars.size})`:""}</button>`).join("");
+}
+chips.addEventListener("click",e=>{ const b=e.target.closest(".chip"); if(!b) return; state.filter=b.dataset.f; render() });
+$("#vc-q").addEventListener("input",e=>{ state.q=e.target.value.trim().toLowerCase(); render() });
+
+const starBtn = (k,label)=>`<button class="star" data-star="${k}" aria-pressed="${stars.has(k)}" aria-label="${stars.has(k)?"Remove from":"Add to"} my programme: ${esc(label)}" title="${stars.has(k)?"In my programme":"Add to my programme"}"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z" stroke-linejoin="round"></path></svg></button>`;
+
+function absBlock(s,k){
+  const paras = s.abstract ? s.abstract.split(/\n\s*\n/).map(p=>`<p>${esc(p.trim())}</p>`).join("") : "";
+  const extra = [];
+  const panelHtml = s.panel ? `<div class="panel"><h5>Panelists</h5><ul>${s.panel.map(([n,o])=>`<li><b>${esc(n)}</b> <span>${esc(o)}</span></li>`).join("")}</ul>${s.chair?`<p><span>Chair</span> <b>${esc(s.chair[0])}</b> · ${esc(s.chair[1])}</p>`:""}${s.intro?`<p><span>Introduction</span> <b>${esc(s.intro[0])}</b> · ${esc(s.intro[1])}</p>`:""}</div>` : "";
+  if(s.placeholder) extra.push(`<span class="soon">Placeholder text · final abstract coming soon</span>`);
+  if(s.authors) extra.push(`Submitted by ${esc(s.authors)}`);
+  if(SHOW_PHASES && s.phase) extra.push(`<span class="phase">${esc(s.phase)}</span>`);
+  extra.push(`<button type="button" data-copy="${k}">Copy link to this session</button>`);
+  return `<div class="abs" id="${k}-abs" ${state.open.has(k)?"":"hidden"}>${paras}${panelHtml}<div class="foot">${extra.map(x=>`<span>${x}</span>`).join("")}</div></div>`;
+}
+
+// All presenters get equal weight: "A and B", "A, B and C"
+function names(s){
+  const L = (s.speakers && s.speakers.length) ? s.speakers : (s.speaker ? [s.speaker] : []);
+  const b = L.map(n=>`<b>${esc(n)}</b>`);
+  return b.length<2 ? (b[0]||"") : b.slice(0,-1).join(", ")+" and "+b[b.length-1];
+}
+function sessionCard(s){
+  const k = key(s), open = state.open.has(k), live = isLive(s);
+  const isKey = s.type==="Keynote", isRT = s.type==="Round table";
+  const parallel = s.room!=="Main hall";
+  const cls = ["card", (isKey||isRT)?"feature":"", parallel?"parallel":"", live?"live":""].join(" ");
+  const who = isRT ? (s.sponsor?`Sponsored by <b>${esc(s.sponsor)}</b>`:"") : isKey ? `<b>${esc(s.speaker)}</b>${AFFIL[s.speaker]?` · ${esc(AFFIL[s.speaker])}`:""}` : names(s);
+  const canOpen = !!s.abstract;
+  const titleEl = canOpen
+    ? `<button class="title" aria-expanded="${open}" aria-controls="${k}-abs" data-toggle="${k}">${esc(s.title)}<span class="caret" aria-hidden="true">›</span></button>`
+    : `<div class="title">${esc(s.title)}</div>`;
+  const meta = [
+    live?`<span class="nowpill">Now</span>`:"",
+    parallel?`<span class="room">Parallel track</span><span class="where">${esc(s.room)}</span>`:"",
+    `<span class="t">${esc(s.type)}</span>`,
+    `<span>${dur(s)} min</span>`
+  ].join("");
+  return `<div class="${cls}" id="${k}" data-stream="${DAYS[s.day-1].stream}">
+    <div class="meta">${meta}</div>
+    <div class="head"><div>${titleEl}${who?`<div class="who">${who}</div>`:""}</div>${(s.id||isKey||isRT)?starBtn(k,s.title):""}</div>
+    ${canOpen?absBlock(s,k):""}
+  </div>`;
+}
+
+function paperBlock(intro, papers, dayStream){
+  const k = "d2-papers";
+  const live = papers.some(isLive) || (intro && isLive(intro));
+  const items = papers.map(p=>{
+    const pk = key(p), open=state.open.has(pk);
+    return `<div class="paper" id="${pk}">
+      <div class="pt">${p.start}</div>
+      <div><button class="title" aria-expanded="${open}" aria-controls="${pk}-abs" data-toggle="${pk}">${esc(p.title)}<span class="caret" aria-hidden="true">›</span></button><div class="who">${names(p)}</div>${absBlock(p,pk)}</div>
+      ${starBtn(pk,p.title)}
+    </div>`}).join("");
+  return `<div class="card${live?" live":""}" id="${k}" data-stream="${dayStream}">
+    <div class="meta">${live?`<span class="nowpill">Now</span>`:""}<span class="t">Paper session</span><span>${papers.length} papers</span></div>
+    <div class="title" style="cursor:default">Paper presentations</div>
+    ${intro?`<div class="who">Introduced by <b>Larissa Naylor</b></div>`:""}
+    <div class="papers">${items}</div>
+  </div>`;
+}
+
+function matches(s){
+  if(state.filter==="mine" && !stars.has(key(s))) return false;
+  if(["Talk","Workshop","Paper"].includes(state.filter) && s.type!==state.filter) return false;
+  if(state.q){
+    const hay = [s.title,s.speaker,s.abstract||"",s.room,s.type,s.authors||"",JSON.stringify(s.panel||[]),JSON.stringify(s.chair||[]),JSON.stringify(s.intro||[]),s.sponsor||""].join(" ").toLowerCase();
+    if(!state.q.split(/\s+/).every(w=>hay.includes(w))) return false;
+  }
+  return true;
+}
+
+function dayList(d, filtered){
+  let list = SESSIONS.filter(s=>s.day===d.n).sort((a,b)=>a.start.localeCompare(b.start));
+  const narrowing = filtered;
+  if(narrowing) list = list.filter(s=>(s.id || s.type==="Keynote" || s.type==="Round table") && matches(s));
+  // group papers
+  const out=[]; let lastStart=null;
+  const papers = list.filter(s=>s.type==="Paper");
+  const intro = list.find(s=>/paper session/i.test(s.title));
+  let paperDone=false;
+  for(const s of list){
+    if(s.type==="Paper" || s===intro){
+      if(paperDone) continue; paperDone=true;
+      if(!papers.length) continue;
+      const first = intro||papers[0], last = papers[papers.length-1];
+      out.push({start:first.start,end:last.end,html:paperBlock(intro,papers,d.stream)});
+      continue;
+    }
+    const interlude = ["Break","Plenary","Social"].includes(s.type) || (s.type==="Round table" && !s.abstract);
+    const html = interlude
+      ? `<div class="interlude${isLive(s)?" card live":""}" data-stream="${d.stream}" style="${isLive(s)?"padding:6px 10px":""}">${isLive(s)?`<span class="meta"><span class="nowpill">Now</span></span>`:""}<b>${esc(s.title)}</b>${s.room!=="Main hall"?`<span>${esc(s.room)}</span>`:""}</div>`
+      : sessionCard(s);
+    out.push({start:s.start,end:s.end,html,ws:s.type==="Workshop",stream:d.stream});
+  }
+  return out.map(r=>{
+    const cont = !r.ws && r.start===lastStart; lastStart = r.ws ? null : r.start;
+    return `<li class="row${cont?" cont":""}${r.ws?" ws":""}"${r.ws?` data-stream="${r.stream}"`:""}><div class="time">${r.start}<small>– ${r.end}</small></div><div style="min-width:0">${r.html}</div></li>`;
+  }).join("");
+}
+
+function render(){
+  drawChips();
+  [...tabs.children].forEach(b=>b.setAttribute("aria-selected", +b.dataset.day===state.day && !state.q && state.filter==="all" ? "true" : (+b.dataset.day===state.day?"true":"false")));
+  const list = $("#vc-list");
+  const filtered = !!state.q || state.filter!=="all";
+  const days = state.q || state.filter==="mine" ? DAYS : [DAYS[state.day-1]];
+  let html="";
+  for(const d of days){
+    const rows = dayList(d, filtered);
+    if(!rows && days.length>1) continue;
+    const head = days.length>1 || true;
+    html += `<section data-stream="${d.stream}" aria-labelledby="h-${d.n}">
+      <div class="dayhead"><h2 id="h-${d.n}">${d.long}</h2><p>${d.stream} stream${d.n===2?" · Conference dinner 19:30":""}</p></div>
+      ${rows?`<ol class="tl">${rows}</ol>`:`<p class="empty">No sessions match on this day.</p>`}
+    </section>`;
+  }
+  if(!html) html = state.filter==="mine"
+    ? `<p class="empty">Your programme is empty. Tap the star next to any talk, workshop or paper to add it here.</p>`
+    : `<p class="empty">No sessions match “${esc(state.q)}”. Try a speaker’s surname or a topic such as “satellite” or “co-design”.</p>`;
+  list.innerHTML = html;
+}
+
+// Delegated actions
+$("#vc-list").addEventListener("click",e=>{
+  const t = e.target.closest("[data-toggle]");
+  if(t){ const k=t.dataset.toggle; state.open.has(k)?state.open.delete(k):state.open.add(k);
+    t.setAttribute("aria-expanded",state.open.has(k)); const a=document.getElementById(k+"-abs"); if(a) a.hidden=!state.open.has(k); return; }
+  const st = e.target.closest("[data-star]");
+  if(st){ const k=st.dataset.star; stars.has(k)?stars.delete(k):stars.add(k); saveStars(); render(); return; }
+  const cp = e.target.closest("[data-copy]");
+  if(cp){ const url = location.href.split("#")[0]+"#"+cp.dataset.copy;
+    const done=()=>{ cp.textContent="Link copied"; setTimeout(()=>cp.textContent="Copy link to this session",1800) };
+    try{ navigator.clipboard.writeText(url).then(done,()=>{ history.replaceState(null,"","#"+cp.dataset.copy); cp.textContent="Link added to address bar" }) }catch(err){ history.replaceState(null,"","#"+cp.dataset.copy); cp.textContent="Link added to address bar" }
+  }
+});
+window.addEventListener("hashchange",fromHash);
+
+render();
+fromHash();
+if(today){ const live=document.querySelector("#vc-program .live"); live && live.scrollIntoView({block:"center"}) }
+})();
+</script>
+
+
+{# Keep the program's sticky day tabs below the site's sticky nav #}
+<style>
+  #vc-program .days{ top:calc(var(--nav-h, 64px) + env(safe-area-inset-top, 0px)) }
+  /* Deep links (#s38) land below both sticky bars */
+  #vc-program [id]{ scroll-margin-top:calc(var(--nav-h, 64px) + var(--days-h, 64px) + 12px) }
+</style>
+<script>
+(function(){
+  const nav = document.querySelector(".nav");
+  if(!nav) return;
+  const days = document.querySelector("#vc-program .days");
+  const set = () => {
+    const root = document.documentElement.style;
+    root.setProperty("--nav-h", nav.offsetHeight + "px");
+    if(days) root.setProperty("--days-h", days.offsetHeight + "px");
+  };
+  set();
+  window.addEventListener("resize", set);
+  window.addEventListener("load", set);
+})();
+</script>
+{% endblock %}

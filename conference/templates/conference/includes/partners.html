@@ -1,0 +1,21 @@
+{% load wagtailimages_tags %}
+{% with s=settings.conference.SiteSettings %}
+{% if s.partner_logos.all %}
+<section id="partners" class="section">
+  <div class="container">
+    <div class="logo-wrapper">
+      <div class="logo-wide">
+        {% for l in s.partner_logos.all %}{% if l.row == 'wide' %}
+        <a href="{{ l.href }}">{% image l.image max-600x200 alt=l.alt %}</a>
+        {% endif %}{% endfor %}
+      </div>
+      <div class="logo-row">
+        {% for l in s.partner_logos.all %}{% if l.row == 'row' %}
+        <a href="{{ l.href }}">{% image l.image max-400x150 alt=l.alt %}</a>
+        {% endif %}{% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endwith %}

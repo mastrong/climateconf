@@ -17,6 +17,11 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
+from django.conf import settings
+from django.conf.urls.static import static
+from wagtail import urls as wagtail_urls
+from wagtail.admin import urls as wagtailadmin_urls
+from wagtail.documents import urls as wagtaildocs_urls
 from climaviz import views
 from core.views import pw_gate
 
@@ -40,18 +45,16 @@ archive_2026 = [
 
 urlpatterns = [
     path("pw/", pw_gate, name="pw_gate"),
-    path('', views.index, name='index'),
     path('archive/2026/', include(archive_2026)),
-    # 2026 pages used to live at the top level
-    path('institutions/', moved('about')),
-    path('venue/', moved('venue')),
-    path('submissions/', moved('submissions')),
-    path('terms-conditions/', moved('terms_conditions')),
-    path('contact/', RedirectView.as_view(url='/#contact', permanent=False)),
-    path('programme/', moved('programme')),
-    path('program/', moved('programme')),
-    path('info/', moved('info')),
-    path('privacy/', moved('privacy')),
+    # Old top-level 2026 URLs (/programme/, /venue/, ...) are now the Wagtail 2027 pages.
     path('abstract_book', moved('preview_abstract_book')),
-    path('admin/', admin.site.urls),
+    path('django-admin/', admin.site.urls),
+    path('admin/', include(wagtailadmin_urls)),
+    path('documents/', include(wagtaildocs_urls)),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+# Wagtail serves everything else (home page, programme, etc.); must stay last
+urlpatterns += [path('', include(wagtail_urls))]

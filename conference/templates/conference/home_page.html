@@ -1,0 +1,98 @@
+{% extends "conference/base.html" %}
+{% load static wagtailcore_tags wagtailimages_tags %}
+
+{% block content %}
+<header class="hero">
+  <div>
+    <div class="eyebrow">{% if page.eyebrow %}{{ page.eyebrow }}{% elif edition %}{{ edition.city }}, {{ edition.country }} &bull; {{ edition.date_range }}{% endif %}</div>
+    <h1>{{ page.title }}</h1>
+    {% if page.announce %}<p class="announce">{{ page.announce|linebreaksbr }}</p>{% endif %}
+    {% if page.badge %}<span class="reg-badge">{{ page.badge }}</span>{% endif %}
+    {% if page.lede %}<p class="lede">{{ page.lede }}</p>{% endif %}
+  </div>
+  <div class="hero-logo">
+    {% include "conference/includes/hero_logo.html" %}
+  </div>
+</header>
+
+<section id="about" class="section about">
+  <div class="container">
+    <div>
+      <h2>{{ page.about_heading }}</h2>
+      <div class="desc-body">{{ page.about_body|richtext }}</div>
+    </div>
+  </div>
+</section>
+
+{% if keynotes %}
+<section id="speakers" class="section">
+  <div class="container">
+    <h2>{{ page.speakers_heading }}</h2>
+    <div class="speakers-grid">
+      {% for p in keynotes %}
+      <div class="speaker">
+        {% if p.photo %}{% image p.photo fill-400x400 as ph %}<div class="avatar" style="background-image: url('{{ ph.url }}');"></div>{% endif %}
+        <div>
+          <h4 class="speaker-name">{{ p.name }}</h4>
+          <p class="speaker-org">{{ p.affiliation }}</p>
+        </div>
+        <p class="speaker-bio">{{ p.bio }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if page.topics.all %}
+<section id="structure" class="section structure">
+  <div class="container">
+    <h2>{{ page.structure_heading }}</h2>
+    {% if page.structure_kicker %}<p class="kicker">{{ page.structure_kicker }}</p>{% endif %}
+    <h3 id="key-topics">Key Topics</h3>
+    <ul class="structure-topics">
+      {% for t in page.topics.all %}<li>{{ t.text }}</li>{% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+{% if page.participate_body %}
+<section id="register" class="section">
+  <div class="container">
+    <h2>{{ page.participate_heading }}</h2>
+    {{ page.participate_body|richtext }}
+  </div>
+</section>
+{% endif %}
+
+{% if organisers %}
+<section id="organizers" class="section">
+  <div class="container">
+    <h2>{{ page.organisers_heading }}</h2>
+    <div id="committee" class="speakers-grid">
+      {% for m in organisers %}
+      <div class="committee_member" data-bio="{{ m.bio }}">
+        {% if m.photo %}{% image m.photo fill-300x300 as ph %}<div class="avatar" style="background-image:url('{{ ph.url }}')"></div>{% else %}<div class="avatar"></div>{% endif %}
+        <div>
+          <h4>{{ m.name }}</h4>
+          <p>{{ m.affiliation }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if reviewers and page.reviewers_heading %}
+<section id="review-committee-section" class="section">
+  <div class="container">
+    <h2>{{ page.reviewers_heading }}</h2>
+    <div id="review-committee">
+      {% for r in reviewers %}<div class="review_member"><h4>{{ r.name }}</h4><p>{{ r.institution }}</p></div>{% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

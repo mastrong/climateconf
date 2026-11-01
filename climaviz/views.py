@@ -4,10 +4,6 @@ from django.http import HttpResponse
 import os
 
 
-def index(request):
-    return render(request, "index.html")
-
-
 # 2026 edition, kept at /archive/2026/
 A26 = "archive/2026/"
 

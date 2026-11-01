@@ -8,32 +8,6 @@ fetch("/static/vc-logo.svg")
     if (slot) slot.appendChild(node.cloneNode(true));
   });
 
-/* Load committee data from external file */
-let committee = [];
-function loadCommittee() {
-  return fetch("/static/committee.json")
-    .then(r => r.json())
-    .then(data => { committee = data; });
-}
-
-/* Render committee */
-function renderCommittee() {
-  const container = document.getElementById("committee");
-  if (!container) return;
-  committee.forEach(m => {
-    const el = document.createElement("div");
-    el.className = "committee_member";
-    el.dataset.bio = m.bio;
-    el.innerHTML = `
-      <div class="avatar" style="background-image:url('${m.photo}')"></div>
-      <div>
-        <h4>${m.name}</h4>
-        <p>${m.institution}</p>
-      </div>`;
-    container.appendChild(el);
-  });
-}
-
 /* Dynamically set width of 3rd speaker based on size  */
 function syncOrphanSpeakerWidth() {
   const speakersSection = document.getElementById('speakers');
@@ -130,10 +104,15 @@ function initCommitteeModal() {
     card.addEventListener("click", () => {
       const box = document.getElementById("bioContent");
       if (!box) return;
-      box.innerHTML = `
-        <h3>${card.querySelector("h4").innerText}</h3>
-        <p><strong>${card.querySelector("p").innerText}</strong></p>
-        <p>${card.dataset.bio}</p>`;
+      const h = document.createElement("h3");
+      h.textContent = card.querySelector("h4").textContent;
+      const aff = document.createElement("p");
+      const strong = document.createElement("strong");
+      strong.textContent = card.querySelector("p").textContent;
+      aff.appendChild(strong);
+      const bio = document.createElement("p");
+      bio.textContent = card.dataset.bio || "";
+      box.replaceChildren(h, aff, bio);
       modal.style.display = "block";
     });
   });
@@ -215,10 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 document.addEventListener("DOMContentLoaded", () => {
-  loadCommittee().then(() => {
-    renderCommittee();
-    initCommitteeModal();
-  });
+  initCommitteeModal();
 
   initNavbar();
   initTabs(".tab-button", ".tab-content");

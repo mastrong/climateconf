@@ -1,0 +1,22 @@
+{% load wagtailcore_tags %}
+{% with s=settings.conference.SiteSettings %}
+<footer id="contact">
+  <div class="footer-inner">
+    <div class="footer-contact">
+      <strong>Contact us</strong><br>
+      <a href="mailto:{{ s.contact_email }}">{{ s.contact_email }}</a>
+    </div>
+    <div class="footer-social">
+      {% if s.linkedin_url %}<a href="{{ s.linkedin_url }}" target="_blank" rel="noopener" aria-label="LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>{% endif %}
+      {% if s.instagram_url %}<a href="{{ s.instagram_url }}" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>{% endif %}
+      {% if s.bluesky_url %}<a href="{{ s.bluesky_url }}" target="_blank" rel="noopener" aria-label="Bluesky"><i class="fa-brands fa-bluesky"></i></a>{% endif %}
+      {% if s.facebook_url %}<a href="{{ s.facebook_url }}" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>{% endif %}
+      {% if s.mastodon_url %}<a href="{{ s.mastodon_url }}" target="_blank" rel="noopener" aria-label="Mastodon"><i class="fa-brands fa-mastodon"></i></a>{% endif %}
+    </div>
+    {% if not minimal %}
+    {% if s.past_edition_url %}<a class="past-link" href="{{ s.past_edition_url }}">{{ s.past_edition_label }} &rarr;</a>{% endif %}
+    {% endif %}
+    <div class="copyright">&copy; {% if edition %}{{ edition.year }}{% else %}{% now "Y" %}{% endif %} {{ s.brand_title }}</div>
+  </div>
+</footer>
+{% endwith %}
