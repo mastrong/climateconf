@@ -1,0 +1,73 @@
+{% extends "wagtailadmin/base.html" %}
+{% block titletag %}Assign reviewers{% endblock %}
+{% block extra_css %}{{ block.super }}{% include "submissions/admin/_styles.html" %}{% endblock %}
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title="Assign reviewers" icon="group" %}
+  <div class="nice-padding">
+  {% if not edition %}
+    <p>No edition exists yet.</p>
+  {% else %}
+    <form method="get" class="rv-bar">
+      <label>Edition
+        <select name="edition" onchange="this.form.submit()">
+          {% for e in editions %}<option value="{{ e.pk }}" {% if e == edition %}selected{% endif %}>{{ e.year }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Track
+        <select name="track" onchange="this.form.submit()">
+          <option value="">All</option>
+          {% for t in tracks %}<option value="{{ t.pk }}" {% if filters.track == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Status
+        <select name="status" onchange="this.form.submit()">
+          <option value="">All</option>
+          {% for value, label in statuses %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Fewer than N reviewers
+        <input type="number" name="under" min="1" value="{{ filters.under }}" style="width:6rem" onchange="this.form.submit()">
+      </label>
+    </form>
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <p class="rv-muted">1. Tick the abstracts. 2. Choose reviewers below. Withdrawn abstracts are hidden. Conflicts of interest (same email or affiliation as an author) are skipped automatically.</p>
+      <table class="rv-table">
+        <thead>
+          <tr><th><input type="checkbox" id="rv-all" aria-label="Select all"></th><th>#</th><th>Title</th><th>Track</th><th>Status</th><th>Reviewers</th></tr>
+        </thead>
+        <tbody>
+        {% for row in rows %}
+          <tr>
+            <td><input type="checkbox" name="submissions" value="{{ row.submission.pk }}" class="rv-pick"></td>
+            <td>{{ row.submission.number }}</td>
+            <td>{{ row.submission.title }}</td>
+            <td>{{ row.submission.track.name|default:"" }}</td>
+            <td><span class="rv-pill">{{ row.submission.get_status_display }}</span></td>
+            <td>{{ row.count }}{% if row.reviewers %} <span class="rv-muted">({% for r in row.reviewers %}{{ r.get_full_name|default:r.get_username }}{% if not forloop.last %}, {% endif %}{% endfor %})</span>{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6">No abstracts match.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+
+      <h2 style="margin-top:1.5rem">Reviewers</h2>
+      {% if form.reviewers.field.queryset %}
+        <ul class="fields">
+          {% for field in form %}<li>{% include "wagtailadmin/shared/field.html" %}</li>{% endfor %}
+        </ul>
+        <button type="submit" class="button">Assign</button>
+      {% else %}
+        <p>No reviewers yet. Create users under Settings &rarr; Users and add them to the <strong>Reviewers</strong> group.</p>
+      {% endif %}
+    </form>
+    <script>
+      document.getElementById('rv-all')?.addEventListener('change', function () {
+        document.querySelectorAll('.rv-pick').forEach(function (b) { b.checked = this.checked; }, this);
+      });
+    </script>
+  {% endif %}
+  </div>
+{% endblock %}

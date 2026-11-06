@@ -1,0 +1,42 @@
+{% extends "wagtailadmin/base.html" %}
+{% block titletag %}Reviews of #{{ submission.number }}{% endblock %}
+{% block extra_css %}{{ block.super }}{% include "submissions/admin/_styles.html" %}{% endblock %}
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title="Reviews" subtitle=submission.title icon="list-ul" %}
+  <div class="nice-padding">
+    <p><a href="{% url 'submissions_scores' %}?edition={{ submission.edition_id }}">&larr; All scores</a> ·
+       <a href="{{ edit_url }}">Edit the submission</a> ·
+       <span class="rv-pill">{{ submission.get_status_display }}</span></p>
+    <div class="rv-box">
+      <p class="rv-muted">#{{ submission.number }} · {{ submission.presentation_type }}{% if submission.track %} · {{ submission.track.name }}{% endif %} · submitted by {{ submission.submitter.email }}</p>
+      <p>{% for a in submission.authors.all %}<strong>{{ a.name }}</strong>{% if a.affiliation %} ({{ a.affiliation }}){% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}</p>
+      <div class="rv-abstract">{{ submission.abstract }}</div>
+    </div>
+
+    <table class="rv-table">
+      <thead>
+        <tr><th>Reviewer</th><th>State</th>{% for c in criteria %}<th class="rv-num">{{ c.name }}</th>{% endfor %}<th>Recommendation</th></tr>
+      </thead>
+      <tbody>
+      {% for e in entries %}
+        <tr>
+          <td>{{ e.assignment.reviewer.get_full_name|default:e.assignment.reviewer.get_username }}</td>
+          <td><span class="rv-pill">{{ e.assignment.get_state_display }}</span>{% if e.assignment.conflict_of_interest %} <span class="rv-muted">conflict</span>{% endif %}</td>
+          {% for v in e.scores %}<td class="rv-num">{% if v is not None %}{{ v }}{% else %}–{% endif %}</td>{% endfor %}
+          <td>{% if e.review %}{{ e.review.get_recommendation_display }}{% else %}–{% endif %}</td>
+        </tr>
+        {% if e.review and e.review.comment_to_authors or e.review and e.review.confidential_comment %}
+        <tr>
+          <td colspan="{{ criteria|length|add:3 }}">
+            {% if e.review.comment_to_authors %}<p><strong>For authors:</strong> {{ e.review.comment_to_authors|linebreaksbr }}</p>{% endif %}
+            {% if e.review.confidential_comment %}<p><strong>Confidential:</strong> {{ e.review.confidential_comment|linebreaksbr }}</p>{% endif %}
+          </td>
+        </tr>
+        {% endif %}
+      {% empty %}
+        <tr><td colspan="{{ criteria|length|add:3 }}">No reviewers assigned yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

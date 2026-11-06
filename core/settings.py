@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'core',
     'climaviz',
     'conference',
+    'submissions',
 
     'wagtail.contrib.forms',
     'wagtail.contrib.redirects',
@@ -169,3 +170,21 @@ MEDIA_ROOT = BASE_DIR / 'media'
 WAGTAIL_SITE_NAME = 'Visualising Climate'
 WAGTAILADMIN_BASE_URL = os.environ.get('WAGTAILADMIN_BASE_URL', 'http://localhost:8000')
 WAGTAILDOCS_EXTENSIONS = ['pdf', 'png', 'jpg', 'jpeg', 'svg']
+
+# Abstract submissions: set True ONLY when deployed behind a reverse proxy that appends the real client IP
+# to X-Forwarded-For. Used for the per-IP limit on wrong-PIN attempts.
+TRUST_X_FORWARDED_FOR = os.environ.get('TRUST_X_FORWARDED_FOR', 'False') == 'True'
+
+# Email (Proton Mail SMTP submission, uses an SMTP token, not the account password)
+EMAIL_HOST_USER = os.environ.get("PROTON_SMTP_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("PROTON_SMTP_TOKEN", "")
+if EMAIL_HOST_PASSWORD:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+else:
+    # No token configured (e.g. local dev): print emails to the console instead
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+EMAIL_HOST = "smtp.protonmail.ch"
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+DEFAULT_FROM_EMAIL = EMAIL_HOST_USER or "webmaster@localhost"
+SERVER_EMAIL = DEFAULT_FROM_EMAIL

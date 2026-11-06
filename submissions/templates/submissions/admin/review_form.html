@@ -1,0 +1,40 @@
+{% extends "wagtailadmin/base.html" %}
+{% block titletag %}Review #{{ submission.number }}{% endblock %}
+{% block extra_css %}{{ block.super }}{% include "submissions/admin/_styles.html" %}{% endblock %}
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title=heading icon="tick" %}
+  <div class="nice-padding">
+    <div class="rv-box">
+      <h2>{{ submission.title }}</h2>
+      <p class="rv-muted">
+        {{ submission.presentation_type }}{% if submission.track %} · {{ submission.track.name }}{% endif %}
+        {% if submission.keywords %} · Keywords: {{ submission.keywords }}{% endif %}
+      </p>
+      <p>
+        {% for a in submission.authors.all %}<strong>{{ a.name }}</strong>{% if a.affiliation %} ({{ a.affiliation }}){% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}
+      </p>
+      <div class="rv-abstract">{{ submission.abstract }}</div>
+    </div>
+
+    {% if not editable %}
+      <p class="rv-warn">This review can no longer be changed{% if assignment.state == 'declined' %} (you declined it){% else %} (the abstract is no longer under review){% endif %}.</p>
+    {% endif %}
+
+    <form method="post" class="rv-box" novalidate>
+      {% csrf_token %}
+      <ul class="fields">
+        {% for field in form %}<li>{% include "wagtailadmin/shared/field.html" %}</li>{% endfor %}
+      </ul>
+      {% if editable %}
+        <button type="submit" class="button">Save review</button>
+        <a class="button button-secondary" href="{% url 'submissions_my_reviews' %}">Back</a>
+        {% if not has_review %}
+          <button type="submit" name="decline" value="1" class="button no"
+                  onclick="return confirm('Decline this abstract because of a conflict of interest?');">Decline (conflict of interest)</button>
+        {% endif %}
+      {% else %}
+        <a class="button button-secondary" href="{% url 'submissions_my_reviews' %}">Back</a>
+      {% endif %}
+    </form>
+  </div>
+{% endblock %}

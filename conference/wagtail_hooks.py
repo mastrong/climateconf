@@ -1,9 +1,13 @@
 """Admin layout for the Edition-scoped snippets: grouped menus, filters, search."""
 import django_filters
+from django.urls import path, reverse
+from wagtail import hooks
 from wagtail.admin.filters import WagtailFilterSet
+from wagtail.admin.menu import MenuItem
 from wagtail.snippets.models import register_snippet
 from wagtail.snippets.views.snippets import SnippetViewSet, SnippetViewSetGroup
 
+from . import views_board
 from .models import (ConferenceDay, Edition, Institution, InstitutionCategory, Person, ReviewCommitteeMember,
                      Room, Session)
 
@@ -82,6 +86,21 @@ class ProgrammeGroup(SnippetViewSetGroup):
     menu_label = 'Programme'
     menu_icon = 'time'
     menu_order = 200
+
+
+@hooks.register('register_admin_urls')
+def register_board_urls():
+    return [
+        path('schedule-board/', views_board.board, name='schedule_board'),
+        path('schedule-board/data/', views_board.board_data, name='schedule_board_data'),
+        path('schedule-board/save/', views_board.board_save, name='schedule_board_save'),
+        path('schedule-board/duplicate/', views_board.board_duplicate, name='schedule_board_duplicate'),
+    ]
+
+
+@hooks.register('register_admin_menu_item')
+def register_board_menu_item():
+    return MenuItem('Schedule board', reverse('schedule_board'), icon_name='table', order=199)
 
 
 class PersonViewSet(SnippetViewSet):

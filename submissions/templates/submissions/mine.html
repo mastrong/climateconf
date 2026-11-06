@@ -1,0 +1,25 @@
+{% extends "submissions/layout.html" %}
+{% block heading_title %}Your submissions{% endblock %}
+{% block sub_body %}
+<h2>Your submissions</h2>
+<p class="sub-help" style="text-align:center">Logged in as {{ submitter.email }}</p>
+
+{% for s in submissions %}
+  <div class="sub-card">
+    <h3>#{{ s.number }} · {{ s.title }}</h3>
+    <span class="sub-status">{{ s.get_status_display }}</span>
+    <span class="sub-help"> {{ s.presentation_type }}{% if s.track %} · {{ s.track.name }}{% endif %}</span>
+    <p class="sub-help">{% for a in s.authors.all %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    <a class="btn btn-outline" href="{% url 'submissions:edit' s.number %}">{% if s.status in editable_statuses %}View / edit{% else %}View{% endif %}</a>
+  </div>
+{% empty %}
+  <p>You have not submitted anything yet.</p>
+{% endfor %}
+
+<div class="sub-actions">
+  {% if can_add %}<a class="btn btn-primary" href="{% url 'submissions:submit' %}">Submit another abstract</a>{% endif %}
+  <form method="post" action="{% url 'submissions:logout' %}" class="sub-inline-form">{% csrf_token %}
+    <button type="submit" class="btn btn-outline">Log out</button>
+  </form>
+</div>
+{% endblock %}

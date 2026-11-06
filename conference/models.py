@@ -1,5 +1,6 @@
 import random
 
+from django.core.exceptions import ValidationError
 from django.db import models
 from modelcluster.fields import ParentalKey
 from modelcluster.models import ClusterableModel
@@ -205,6 +206,8 @@ class Session(ClusterableModel):
     phase = models.CharField(max_length=100, blank=True)
     authors = models.CharField(max_length=500, blank=True, help_text='Full author list, if different from speakers')
     sponsor = models.CharField(max_length=100, blank=True)
+    # Lets the schedule board detect that someone else saved a session since it was loaded.
+    updated_at = models.DateTimeField(auto_now=True, null=True, editable=False)
 
     panels = [
         FieldPanel('day'), FieldPanel('room'),
@@ -219,6 +222,11 @@ class Session(ClusterableModel):
 
     def __str__(self):
         return f'{self.day.edition.year} d{self.day.number} {self.start:%H:%M} {self.title[:60]}'
+
+    def clean(self):
+        super().clean()
+        if self.start and self.end and self.end <= self.start:
+            raise ValidationError({'end': 'End time must be after the start time.'})
 
     @property
     def speaker_names(self):
