@@ -1,10 +1,9 @@
 {% extends "submissions/layout.html" %}
-{% block heading_title %}Submission #{{ submission.number }}{% endblock %}
+{% block page_title %}Submission #{{ submission.number }}{% endblock %}
+{% block head_extra %}<p class="page-head__meta"><span class="sub-status">{{ submission.get_status_display }}</span></p>{% endblock %}
 {% block sub_body %}
-<h2>Submission #{{ submission.number }}</h2>
-<p style="text-align:center"><span class="sub-status">{{ submission.get_status_display }}</span></p>
 {% if not editable %}
-  <p class="sub-msg">This submission can no longer be edited{% if call and not call.can_edit %} (the editing deadline has passed){% endif %}. Contact us if you need a change.</p>
+  <p class="callout">This submission can no longer be edited{% if call and not call.can_edit %} (the editing deadline has passed){% endif %}. Contact us if you need a change.</p>
 {% endif %}
 
 <form method="post" class="sub-form" novalidate>

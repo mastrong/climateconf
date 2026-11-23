@@ -1,7 +1,7 @@
 {% extends "submissions/layout.html" %}
+{% block page_title %}Submit an abstract{% endblock %}
+{% block lede %}{% if call.intro %}<p class="lede">{{ call.intro }}</p>{% endif %}{% endblock %}
 {% block sub_body %}
-<h2>Submit an abstract</h2>
-{% if call.intro %}<p class="desc">{{ call.intro }}</p>{% endif %}
 {% if call.closes %}<p class="sub-help">Submissions close {{ call.closes|date:"j F Y, H:i" }}.</p>{% endif %}
 <p class="sub-help">Already submitted? <a href="{% url 'submissions:access' %}">Log in to edit your submissions</a>.</p>
 

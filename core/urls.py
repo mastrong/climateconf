@@ -23,7 +23,6 @@ from wagtail import urls as wagtail_urls
 from wagtail.admin import urls as wagtailadmin_urls
 from wagtail.documents import urls as wagtaildocs_urls
 from climaviz import views
-from core.views import pw_gate
 
 def moved(name):
     """Old top-level 2026 page -> its new home under /archive/2026/."""
@@ -44,7 +43,6 @@ archive_2026 = [
 ]
 
 urlpatterns = [
-    path("pw/", pw_gate, name="pw_gate"),
     path('archive/2026/', include(archive_2026)),
     # Old top-level 2026 URLs (/programme/, /venue/, ...) are now the Wagtail 2027 pages.
     path('abstract_book', moved('preview_abstract_book')),

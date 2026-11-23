@@ -1,5 +1,3 @@
 {% extends "submissions/layout.html" %}
-{% block sub_body %}
-<h2>Too many attempts</h2>
-<p class="desc" style="text-align:center">Too many incorrect attempts from your connection. Please wait about 15 minutes and try again, or contact <a href="mailto:{{ settings.conference.SiteSettings.contact_email }}">{{ settings.conference.SiteSettings.contact_email }}</a>.</p>
-{% endblock %}
+{% block page_title %}Too many attempts{% endblock %}
+{% block lede %}<p class="lede">Too many incorrect attempts from your connection. Please wait about 15 minutes and try again, or contact <a href="mailto:{{ settings.conference.SiteSettings.contact_email }}">{{ settings.conference.SiteSettings.contact_email }}</a>.</p>{% endblock %}

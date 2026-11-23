@@ -1,6 +1,8 @@
 {% extends "conference/base.html" %}
 {% load static wagtailcore_tags wagtailimages_tags %}
 
+{% block body_class %}has-hero{% endblock %}
+
 {% block content %}
 <header class="hero">
   <div>
@@ -13,6 +15,7 @@
   <div class="hero-logo">
     {% include "conference/includes/hero_logo.html" %}
   </div>
+  {% include "conference/includes/band_hero.html" %}
 </header>
 
 <section id="about" class="section about">
@@ -20,9 +23,11 @@
     <div>
       <h2>{{ page.about_heading }}</h2>
       <div class="desc-body">{{ page.about_body|richtext }}</div>
+      {% if page.about_callout %}<div class="callout callout--dark">{{ page.about_callout|richtext }}</div>{% endif %}
     </div>
   </div>
 </section>
+{% include "conference/includes/band_about.html" %}
 
 {% if keynotes %}
 <section id="speakers" class="section">
@@ -72,7 +77,7 @@
     <h2>{{ page.organisers_heading }}</h2>
     <div id="committee" class="speakers-grid">
       {% for m in organisers %}
-      <div class="committee_member" data-bio="{{ m.bio }}">
+      <div class="committee_member" data-bio="{{ m.bio }}" role="button" tabindex="0" aria-haspopup="dialog">
         {% if m.photo %}{% image m.photo fill-300x300 as ph %}<div class="avatar" style="background-image:url('{{ ph.url }}')"></div>{% else %}<div class="avatar"></div>{% endif %}
         <div>
           <h4>{{ m.name }}</h4>

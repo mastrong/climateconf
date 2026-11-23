@@ -76,11 +76,6 @@ MIDDLEWARE = [
     'wagtail.contrib.redirects.middleware.RedirectMiddleware',
 ]
 
-# MIDDLEWARE.insert(
-#     MIDDLEWARE.index('django.contrib.sessions.middleware.SessionMiddleware') + 1,
-#     "core.middleware.PasswordGateMiddleware"
-# )
-
 ROOT_URLCONF = 'core.urls'
 
 TEMPLATES = [

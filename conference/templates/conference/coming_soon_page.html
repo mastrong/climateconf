@@ -3,7 +3,7 @@
 
 {# Teaser page: no site navigation, no links to other pages, no partner strip. #}
 {% block title %}{{ page.headline }}{% endblock %}
-{% block body_class %}coming-soon{% endblock %}
+{% block body_class %}coming-soon has-hero{% endblock %}
 
 {% block nav %}
 <nav class="nav">
@@ -31,6 +31,7 @@
   <div class="hero-logo">
     {% include "conference/includes/hero_logo.html" %}
   </div>
+  {% include "conference/includes/band_hero.html" %}
 </header>
 
 {% if page.about_body %}
@@ -39,8 +40,10 @@
     <div>
       <h2>{{ page.about_heading }}</h2>
       <div class="desc-body">{{ page.about_body|richtext }}</div>
+      {% if page.about_callout %}<div class="callout callout--dark">{{ page.about_callout|richtext }}</div>{% endif %}
     </div>
   </div>
 </section>
+{% include "conference/includes/band_about.html" %}
 {% endif %}
 {% endblock %}

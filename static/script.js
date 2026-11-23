@@ -8,55 +8,40 @@ fetch("/static/vc-logo.svg")
     if (slot) slot.appendChild(node.cloneNode(true));
   });
 
-/* Dynamically set width of 3rd speaker based on size  */
+/* Speakers: when the last card sits alone on its row, centre it at the width of
+   the others. Reads the grid's real column count, so it needs no breakpoint. */
 function syncOrphanSpeakerWidth() {
-  const speakersSection = document.getElementById('speakers');
-  if (!speakersSection) return; // not on homepage
-
-  const grid = speakersSection.querySelector('.speakers-grid');
+  const grid = document.querySelector('#speakers .speakers-grid');
   if (!grid) return;
-
   const cards = grid.querySelectorAll('.speaker');
-  if (cards.length < 3) return;
-
+  if (!cards.length) return;
   const orphan = cards[cards.length - 1];
-  const isTablet = window.matchMedia('(min-width: 640px) and (max-width: 1023px)').matches;
-
-  if (!isTablet) {
-    orphan.style.maxWidth = '';
-    return;
+  orphan.style.gridColumn = '';
+  orphan.style.justifySelf = '';
+  orphan.style.maxWidth = '';
+  // auto-fit reports collapsed empty tracks as 0px; count only real columns
+  const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(t => parseFloat(t) > 0).length;
+  if (cols > 1 && cards.length > 1 && cards.length % cols === 1) {
+    orphan.style.gridColumn = '1 / -1';
+    orphan.style.justifySelf = 'center';
+    orphan.style.maxWidth = cards[0].offsetWidth + 'px';
   }
-
-  const referenceWidth = cards[0].offsetWidth;
-  if (referenceWidth > 0) {
-    orphan.style.maxWidth = `${referenceWidth}px`;
-  }
 }
 
-/* Modal logic */
-function initModal(modalId, openBtnId, closeBtnId) {
-  const modal = document.getElementById(modalId);
-  const openBtn = document.getElementById(openBtnId);
-  const closeBtn = document.getElementById(closeBtnId);
-  if (openBtn) openBtn.onclick = () => modal.style.display = "block";
-  if (closeBtn) closeBtn.onclick = () => modal.style.display = "none";
-  window.addEventListener("click", e => { if (e.target === modal) modal.style.display = "none"; });
-}
-
-/* Tabs */
-function initTabs(btnSel, contentSel) {
-  const buttons = document.querySelectorAll(btnSel);
-  const content = document.querySelectorAll(contentSel);
-  buttons.forEach(btn => {
-    btn.addEventListener("click", () => {
-      const target = document.getElementById(btn.dataset.tab);
-      buttons.forEach(b => b.classList.remove("active"));
-      content.forEach(c => c.classList.remove("active"));
-      btn.classList.add("active");
-      if (target) target.classList.add("active");
-    });
-  });
-}
+/* Nav state: --nav-h carries the nav's real height (the hero and the programme's
+   sticky day bar sit below it); .scrolled switches a hero page's transparent
+   nav to the frosted bar once the page has scrolled past 40px. */
+(function () {
+  const nav = document.querySelector('.nav');
+  if (!nav) return;
+  const setHeight = () => document.documentElement.style.setProperty('--nav-h', nav.offsetHeight + 'px');
+  const setScrolled = () => nav.classList.toggle('scrolled', window.scrollY > 40);
+  setHeight();
+  setScrolled();
+  window.addEventListener('resize', setHeight);
+  window.addEventListener('load', setHeight);
+  window.addEventListener('scroll', setScrolled, { passive: true });
+})();
 
 /* Navbar */
 function initNavbar() {
@@ -69,137 +54,53 @@ function initNavbar() {
   });
 }
 
-/* Committee modal */
+/* Committee modal: opens from a committee card by click, Enter or Space;
+   closes with the close button, the backdrop or Escape, and hands focus back to the card. */
 function initCommitteeModal() {
-  // Ensure modal exists (create once if missing)
-  let modal = document.getElementById("bioModal");
-  if (!modal) {
-    document.body.insertAdjacentHTML("beforeend", `
-      <div id="bioModal" class="modal">
-        <div class="modal-content">
-          <span class="close" id="bioModalClose">&times;</span>
-          <div id="bioContent"></div>
-        </div>
-      </div>`);
-    modal = document.getElementById("bioModal");
-  }
-
+  const modal = document.getElementById("bioModal");
+  const box = document.getElementById("bioContent");
+  if (!modal || !box) return;
   const closeBtn = modal.querySelector(".close");
+  let opener = null;
 
-  if (closeBtn) {
-    closeBtn.addEventListener("click", () => {
-      modal.style.display = "none";
-    });
-  }
-
-  // Click on backdrop closes modal
-  modal.addEventListener("click", e => {
-    if (e.target === modal) {
-      modal.style.display = "none";
-    }
-  });
-
-  // Open modal when clicking a committee card
-  document.querySelectorAll(".committee_member").forEach(card => {
-    card.addEventListener("click", () => {
-      const box = document.getElementById("bioContent");
-      if (!box) return;
-      const h = document.createElement("h3");
-      h.textContent = card.querySelector("h4").textContent;
-      const aff = document.createElement("p");
-      const strong = document.createElement("strong");
-      strong.textContent = card.querySelector("p").textContent;
-      aff.appendChild(strong);
-      const bio = document.createElement("p");
-      bio.textContent = card.dataset.bio || "";
-      box.replaceChildren(h, aff, bio);
-      modal.style.display = "block";
-    });
-  });
-}
-
-let showingEUR = false;
-let fxRate = null;
-
-async function fetchUsdToEur() {
-  const res = await fetch(
-    "https://api.frankfurter.dev/v1/latest?from=USD&to=EUR"
-  );
-
-  if (!res.ok) {
-    throw new Error("FX request failed");
-  }
-
-  const data = await res.json();
-
-  if (!data.rates || !data.rates.EUR) {
-    throw new Error("Invalid FX data");
-  }
-
-  return {
-    rate: data.rates.EUR,
-    date: data.date
+  const close = () => {
+    if (modal.style.display !== "block") return;
+    modal.style.display = "none";
+    if (opener) opener.focus();
   };
-}
 
-function updatePrices() {
-  document.querySelectorAll(".price").forEach(el => {
-    const usd = parseFloat(el.dataset.usd);
-    const eurSlot = el.nextElementSibling;
+  const open = card => {
+    const h = document.createElement("h3");
+    h.id = "bioTitle";
+    h.textContent = card.querySelector("h4").textContent;
+    const aff = document.createElement("p");
+    const strong = document.createElement("strong");
+    strong.textContent = card.querySelector("p").textContent;
+    aff.appendChild(strong);
+    const bio = document.createElement("p");
+    bio.textContent = card.dataset.bio || "";
+    box.replaceChildren(h, aff, bio);
+    opener = card;
+    modal.style.display = "block";
+    if (closeBtn) closeBtn.focus();
+  };
 
-    if (!eurSlot || !eurSlot.classList.contains("price-eur")) return;
+  if (closeBtn) closeBtn.addEventListener("click", close);
+  modal.addEventListener("click", e => { if (e.target === modal) close(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
 
-    if (showingEUR && fxRate) {
-      const eur = (usd * fxRate.rate).toFixed(2);
-      eurSlot.textContent = `€${eur}`;
-    } else {
-      eurSlot.textContent = "";
-    }
+  document.querySelectorAll(".committee_member").forEach(card => {
+    card.addEventListener("click", () => open(card));
+    card.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(card); }
+    });
   });
-
-  const meta = document.getElementById("fxMeta");
-  if (!meta) return;
-
-  if (showingEUR && fxRate) {
-    meta.textContent =
-      `EUR shown using ECB reference rate (${fxRate.rate.toFixed(4)}) ` +
-      `as of ${fxRate.date}`;
-  } else {
-    meta.textContent = "";
-  }
 }
-
-document.addEventListener("DOMContentLoaded", () => {
-  const btn = document.getElementById("toggleCurrency");
-  if (!btn) return;
-
-  btn.addEventListener("click", async () => {
-    if (!fxRate) {
-      try {
-        fxRate = await fetchUsdToEur();
-      } catch (err) {
-        alert("Could not load exchange rate.");
-        return;
-      }
-    }
-
-    showingEUR = !showingEUR;
-    btn.textContent = showingEUR
-      ? "Hide prices in EUR"
-      : "Show prices in EUR";
-
-    updatePrices();
-  });
-});
-
 
 document.addEventListener("DOMContentLoaded", () => {
   initCommitteeModal();
 
   initNavbar();
-  initTabs(".tab-button", ".tab-content");
-  initTabs(".venue-tab", ".venue-tab-content");
-  initModal("venueModal", "venueModalBtn", "venueModalClose");
 });
 
 

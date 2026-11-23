@@ -1,14 +1,9 @@
-{% extends "conference/base.html" %}
+{% extends "conference/page.html" %}
 {% load wagtailcore_tags %}
 
-{% block content %}
-<section class="section about">
-  <div class="container" style="max-width: 720px; text-align: center;">
-    <h2>{{ page.title }}</h2>
-    <div class="desc-body">{{ page.intro|richtext }}</div>
-    <p class="desc" style="font-size:1.2rem; font-weight:700; margin-top:2rem;">
-      <a href="mailto:{{ settings.conference.SiteSettings.contact_email }}" class="contact-email">{{ settings.conference.SiteSettings.contact_email }}</a>
-    </p>
-  </div>
-</section>
+{% block lede %}{% if page.intro %}<div class="lede desc-body">{{ page.intro|richtext }}</div>{% endif %}{% endblock %}
+{% block head_extra %}
+<p class="contact-line">
+  <a href="mailto:{{ settings.conference.SiteSettings.contact_email }}" class="contact-email">{{ settings.conference.SiteSettings.contact_email }}</a>
+</p>
 {% endblock %}

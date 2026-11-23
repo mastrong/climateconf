@@ -1,8 +1,7 @@
 {% extends "submissions/layout.html" %}
-{% block heading_title %}Your submissions{% endblock %}
+{% block page_title %}Your submissions{% endblock %}
+{% block lede %}<p class="lede">Logged in as {{ submitter.email }}</p>{% endblock %}
 {% block sub_body %}
-<h2>Your submissions</h2>
-<p class="sub-help" style="text-align:center">Logged in as {{ submitter.email }}</p>
 
 {% for s in submissions %}
   <div class="sub-card">

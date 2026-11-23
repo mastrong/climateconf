@@ -1,13 +1,13 @@
-{% extends "conference/base.html" %}
+{% extends "conference/page.html" %}
 
-{% block content %}
+{% block lede %}{% if page.intro %}<p class="lede">{{ page.intro }}</p>{% endif %}{% endblock %}
+
+{% block page_body %}
 <section id="institutions" class="section">
-  <div class="container">
-    <h2>{{ page.title }}</h2>
-    {% if page.intro %}<p class="desc">{{ page.intro }}</p>{% endif %}
+  <div class="container container--narrow">
     <div id="institutionsList">
       {% for cat in categories %}
-        <h3 class="institution-category">{{ cat.name }}</h3>
+        <h2 class="institution-category">{{ cat.name }}</h2>
         {% for inst in cat.institutions.all %}
         <div class="institution-full">
           <div class="institution-multi-logos">
@@ -18,7 +18,7 @@
             {% endfor %}
           </div>
           <h3>{{ inst.name }}</h3>
-          <p>{{ inst.text }}</p>
+          {{ inst.text|linebreaks }}
         </div>
         {% endfor %}
       {% endfor %}

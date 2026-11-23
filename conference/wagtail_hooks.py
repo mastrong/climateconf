@@ -155,3 +155,26 @@ register_snippet(ProgrammeGroup)
 register_snippet(PeopleGroup)
 register_snippet(InstitutionGroup)
 register_snippet(EditionViewSet)
+
+
+# Stripe highlights for the About callout: words coloured with the logo's 2005 gold or
+# 1995 sky. Stored as <span class="hl-gold|hl-sky">; style.css colours them on the page.
+@hooks.register('register_rich_text_features')
+def register_stripe_highlights(features):
+    import wagtail.admin.rich_text.editors.draftail.features as draftail_features
+    from wagtail.admin.rich_text.converters.html_to_contentstate import InlineStyleElementHandler
+
+    for name, style, css_class, label, description, preview in (
+        ('highlight-gold', 'HL_GOLD', 'hl-gold', 'Gold', 'Gold highlight (2005 stripe)', '#FFF2BB'),
+        ('highlight-sky', 'HL_SKY', 'hl-sky', 'Sky', 'Blue highlight (1995 stripe)', '#D6EAF4'),
+    ):
+        features.register_editor_plugin('draftail', name, draftail_features.InlineStyleFeature({
+            'type': style,
+            'label': label,
+            'description': description,
+            'style': {'backgroundColor': preview, 'fontWeight': '700'},
+        }))
+        features.register_converter_rule('contentstate', name, {
+            'from_database_format': {f'span[class="{css_class}"]': InlineStyleElementHandler(style)},
+            'to_database_format': {'style_map': {style: {'element': 'span', 'props': {'class': css_class}}}},
+        })

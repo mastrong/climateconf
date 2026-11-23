@@ -21,7 +21,14 @@ class CalloutBlock(blocks.RichTextBlock):
 
 
 class ContentBlocks(blocks.StreamBlock):
-    heading = blocks.CharBlock(form_classname='title', icon='title', template='conference/blocks/heading.html')
+    section_heading = blocks.CharBlock(
+        form_classname='title', icon='title', label='Section heading',
+        help_text='Large: starts a main section of the page (e.g. Talks).',
+        template='conference/blocks/section_heading.html')
+    heading = blocks.CharBlock(
+        form_classname='title', icon='title', label='Subheading',
+        help_text='Smaller: a part within a section (e.g. Format, Submit).',
+        template='conference/blocks/heading.html')
     paragraph = blocks.RichTextBlock(features=RICH_FEATURES, icon='pilcrow')
     image = ImageWithCaptionBlock()
     callout = CalloutBlock()

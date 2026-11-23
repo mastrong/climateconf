@@ -11,6 +11,9 @@ from wagtail.models import Orderable, Page
 
 from .blocks import ContentBlocks, RICH_FEATURES
 
+# About callout: bold/italic/link plus the two stripe highlights registered in wagtail_hooks.py
+CALLOUT_FEATURES = ['bold', 'italic', 'link', 'highlight-gold', 'highlight-sky']
+
 STREAMS = [('Science', 'Science'), ('Media', 'Media'), ('Art', 'Art')]
 
 
@@ -360,6 +363,10 @@ class HomePage(EditionPage):
 
     about_heading = models.CharField(max_length=100, default='About the Conference')
     about_body = RichTextField(features=['bold', 'italic', 'link'], blank=True)
+    about_callout = RichTextField(
+        features=CALLOUT_FEATURES, blank=True,
+        help_text='Closing statement, shown in a highlighted box under the About text. '
+                  'Use the gold and blue highlight buttons to colour key words.')
 
     speakers_heading = models.CharField(max_length=100, default='Featured Speakers')
 
@@ -377,7 +384,8 @@ class HomePage(EditionPage):
         MultiFieldPanel([
             FieldPanel('eyebrow'), FieldPanel('announce'), FieldPanel('badge'), FieldPanel('lede'),
         ], heading='Hero'),
-        MultiFieldPanel([FieldPanel('about_heading'), FieldPanel('about_body')], heading='About'),
+        MultiFieldPanel([FieldPanel('about_heading'), FieldPanel('about_body'), FieldPanel('about_callout')],
+                        heading='About'),
         FieldPanel('speakers_heading'),
         MultiFieldPanel([
             FieldPanel('structure_heading'), FieldPanel('structure_kicker'),
@@ -473,12 +481,17 @@ class ComingSoonPage(Page):
     lede = models.TextField(blank=True)
     about_heading = models.CharField(max_length=100, default='About the Conference')
     about_body = RichTextField(features=['bold', 'italic', 'link'], blank=True)
+    about_callout = RichTextField(
+        features=CALLOUT_FEATURES, blank=True,
+        help_text='Closing statement, shown in a highlighted box under the About text. '
+                  'Use the gold and blue highlight buttons to colour key words.')
 
     content_panels = Page.content_panels + [
         MultiFieldPanel([
             FieldPanel('eyebrow'), FieldPanel('headline'), FieldPanel('announce'),
             FieldPanel('badge'), FieldPanel('lede'),
         ], heading='Hero'),
-        MultiFieldPanel([FieldPanel('about_heading'), FieldPanel('about_body')], heading='About'),
+        MultiFieldPanel([FieldPanel('about_heading'), FieldPanel('about_body'), FieldPanel('about_callout')],
+                        heading='About'),
     ]
     template = 'conference/coming_soon_page.html'

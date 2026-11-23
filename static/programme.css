@@ -1,0 +1,115 @@
+/* Layout: one reading column; sticky day switcher; each day is a time rail (left) + session stack (right). Colours, faces and radius come from the :root tokens in style.css. */
+#vc-program{ color:var(--text); font-family:var(--body); font-size:16px; line-height:1.55; padding-inline:16px; padding-block:0 64px }
+#vc-program *{ box-sizing:border-box }
+#vc-program .wrap{ max-width:880px; margin:0 auto }
+#vc-program button{ font:inherit; color:inherit }
+
+/* Header: the shared .page-head (conference/page.html); only the stream key is ours */
+.page-head .keys{ display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:14px; font-size:.86rem; color:var(--muted) }
+.page-head .keys span{ display:inline-flex; align-items:center; gap:7px }
+.page-head .sw{ width:10px; height:10px; border-radius:50%; background:var(--c-mark) }
+
+/* Day switcher */
+#vc-program .days{ position:sticky; top:env(safe-area-inset-top,0px); z-index:5; background:var(--cream); padding-block:14px 10px; margin-top:8px; border-bottom:1px solid var(--line) }
+#vc-program .daytabs{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+#vc-program .daytab{ text-align:left; background:var(--panel-2); border:1px solid var(--line); border-radius:var(--r-md); padding:10px 12px; cursor:pointer; display:grid; gap:1px; min-width:0 }
+#vc-program .daytab .d{ font-size:.78rem; color:var(--muted); font-weight:600 }
+#vc-program .daytab .s{ font-family:var(--display); font-weight:700; font-size:1.2rem; line-height:1.2 }
+#vc-program .daytab[aria-selected="true"]{ background:var(--c-soft); border-color:var(--c); box-shadow:inset 0 -3px 0 var(--c-mark) }
+#vc-program .daytab[aria-selected="true"] .s{ color:var(--c) }
+:is(#vc-program, .page-head) [data-stream="Science"]{ --c:var(--science); --c-mark:var(--science-mark); --c-on:var(--surface); --c-soft:var(--science-soft) }
+:is(#vc-program, .page-head) [data-stream="Media"]{ --c:var(--media); --c-mark:var(--media-mark); --c-on:var(--surface); --c-soft:var(--media-soft) }
+:is(#vc-program, .page-head) [data-stream="Art"]{ --c:var(--art); --c-mark:var(--art-mark); --c-on:var(--crimson-darkest); --c-soft:var(--art-soft) }
+
+/* Tools */
+#vc-program .tools{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px }
+#vc-program .search{ flex:1 1 220px; min-width:0; position:relative }
+#vc-program .search input{ width:100%; font:inherit; font-size:.95rem; color:var(--text); background:var(--panel-2); border:1px solid var(--line); border-radius:var(--r-pill); padding:8px 14px 8px 36px }
+#vc-program .search svg{ position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; stroke:var(--muted); fill:none; stroke-width:2 }
+#vc-program .chips{ display:flex; flex-wrap:wrap; gap:6px }
+#vc-program .chip{ border:1px solid var(--line); background:var(--surface); border-radius:var(--r-pill); padding:6px 12px; font-size:.85rem; font-weight:600; cursor:pointer; color:var(--muted) }
+#vc-program .chip[aria-pressed="true"]{ background:var(--crimson-dark); border-color:var(--crimson-dark); color:var(--surface) }
+
+/* Day heading */
+#vc-program .dayhead{ margin:28px 0 6px; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px }
+#vc-program .dayhead h2{ font-family:var(--display); font-weight:700; font-size:1.55rem; margin:0; color:var(--c) }
+#vc-program .dayhead p{ margin:0; color:var(--muted); font-size:.92rem }
+
+/* Timeline */
+#vc-program ol.tl{ list-style:none; margin:0; padding:0; display:grid; gap:0 }
+#vc-program .row{ display:grid; grid-template-columns:92px minmax(0,1fr); gap:14px; padding-block:10px; border-top:1px solid var(--line) }
+#vc-program .row.cont{ border-top-color:transparent; padding-top:0 }
+#vc-program .time{ font-variant-numeric:tabular-nums; font-weight:700; font-size:.95rem; line-height:1.35; padding-top:2px }
+#vc-program .time small{ display:block; font-weight:400; color:var(--muted); font-size:.8rem }
+#vc-program .row.cont .time{ visibility:hidden }
+/* Workshops: always their own row, set apart from the Main hall talks above and below */
+#vc-program .row.ws{ padding-block:18px; border-top:1px solid var(--line) }
+#vc-program .row.ws + .row{ border-top:1px solid var(--line); padding-top:10px }
+#vc-program .row.ws .time{ visibility:visible; color:var(--c) }
+#vc-program .meta .where{ color:var(--muted) }
+
+#vc-program .interlude{ color:var(--muted); font-size:.95rem; padding-top:2px; display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline }
+#vc-program .interlude b{ color:var(--text); font-weight:600 }
+
+#vc-program .card{ border-radius:var(--r-md); min-width:0 }
+#vc-program .card.feature{ background:var(--c-soft); padding:14px 16px }
+#vc-program .card.parallel{ border:1px dashed var(--c); padding:12px 14px; background:var(--panel-2) }
+#vc-program .card.live{ box-shadow:0 0 0 2px var(--now) }
+#vc-program .meta{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:4px; font-size:.74rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted) }
+#vc-program .meta .t{ color:var(--c) }
+#vc-program .meta .room{ background:var(--c-mark); color:var(--c-on); border-radius:var(--r-sm); padding:1px 7px; letter-spacing:.06em }
+#vc-program .meta .nowpill{ background:var(--now); color:var(--surface); border-radius:var(--r-sm); padding:1px 7px }
+#vc-program .head{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:start }
+#vc-program .title{ all:unset; cursor:pointer; display:block; font-weight:700; font-size:1.05rem; line-height:1.35; color:var(--text); text-wrap:pretty }
+#vc-program .title.static{ cursor:default }
+#vc-program .row > .body{ min-width:0 }
+#vc-program .interlude.live{ padding:6px 10px }
+#vc-program .title:hover{ color:var(--c) }
+#vc-program .title .caret{ display:inline-block; width:.6em; margin-left:.35em; color:var(--muted); transition:transform .15s }
+#vc-program [aria-expanded="true"] .caret{ transform:rotate(90deg) }
+#vc-program .feature .title{ font-family:var(--display); font-size:1.35rem; font-weight:700 }
+#vc-program .who{ margin-top:2px; color:var(--muted); font-size:.95rem }
+#vc-program .who b{ color:var(--text); font-weight:600 }
+#vc-program .star{ background:none; border:0; cursor:pointer; padding:2px; line-height:0; color:var(--muted) }
+#vc-program .star svg{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linejoin:round }
+#vc-program .star[aria-pressed="true"]{ color:var(--star) }
+#vc-program .star[aria-pressed="true"] svg{ fill:currentColor }
+#vc-program .abs{ margin-top:10px; font-size:.95rem; max-width:68ch }
+#vc-program .abs p{ margin:0 0 .7em }
+#vc-program .abs .foot{ display:flex; flex-wrap:wrap; gap:6px 14px; font-size:.82rem; color:var(--muted) }
+#vc-program .abs .foot button{ background:none; border:0; padding:0; color:var(--link); cursor:pointer; font-weight:600 }
+#vc-program .phase{ font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); border:1px solid var(--line); border-radius:var(--r-sm); padding:1px 6px }
+
+/* Paper session */
+#vc-program .papers{ margin-top:8px; display:grid; gap:0; border-left:2px solid var(--line); padding-left:14px }
+#vc-program .paper{ padding-block:8px; display:grid; grid-template-columns:54px minmax(0,1fr) auto; gap:10px; align-items:start }
+#vc-program .paper + .paper{ border-top:1px solid var(--line) }
+#vc-program .paper .pt{ font-variant-numeric:tabular-nums; font-size:.85rem; color:var(--muted); padding-top:2px }
+#vc-program .paper .title{ font-size:.98rem }
+
+#vc-program .panel{ margin:2px 0 14px; display:grid; gap:4px }
+#vc-program .panel h5{ margin:0 0 2px; font-size:.74rem; letter-spacing:.08em; text-transform:uppercase; color:var(--c) }
+#vc-program .panel ul{ list-style:none; margin:0; padding:0; display:grid; gap:3px }
+#vc-program .panel li span, #vc-program .panel p{ color:var(--muted) }
+#vc-program .panel p{ margin:4px 0 0 }
+#vc-program .panel p span{ margin-right:.45em; font-size:.74rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--c) }
+#vc-program .panel b{ color:var(--text); font-weight:600 }
+#vc-program .soon{ font-weight:700; color:var(--crimson) }
+
+#vc-program .empty{ padding:28px 0; color:var(--muted) }
+#vc-program .note{ margin-top:36px; font-size:.84rem; color:var(--muted); border-top:1px solid var(--line); padding-top:14px }
+
+
+@media (max-width:600px){
+  #vc-program .row{ grid-template-columns:62px minmax(0,1fr); gap:10px }
+  #vc-program .time small{ font-size:.75rem }
+  #vc-program .daytab{ padding:8px 9px }
+  #vc-program .daytab .s{ font-size:1.02rem }
+  #vc-program .paper{ grid-template-columns:44px minmax(0,1fr) auto }
+}
+@media (prefers-reduced-motion: reduce){ #vc-program *{ transition:none!important } }
+
+/* Keep the sticky day tabs below the site's sticky nav; --nav-h and --days-h are set by the page script */
+#vc-program .days{ top:calc(var(--nav-h, 64px) + env(safe-area-inset-top, 0px)) }
+/* Deep links (#s38) land below both sticky bars */
+#vc-program [id]{ scroll-margin-top:calc(var(--nav-h, 64px) + var(--days-h, 64px) + 12px) }
