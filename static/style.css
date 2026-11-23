@@ -1021,9 +1021,10 @@ section {
   #about .desc-body p:first-of-type { font-size: 1.2rem; }
 }
 
-/* FOOTER: link to the previous edition */
+/* Link to the previous edition (under the About heading) */
 .past-link {
-  margin: 0 0 .9rem;
+  display: table;          /* shrink-wraps and centers via auto margins */
+  margin: 0 auto 1.5rem;
   padding: 8px 16px;
   border: 1px solid var(--on-dark-line);
   border-radius: var(--r-pill);
@@ -1036,6 +1037,7 @@ section {
 
 .past-link:hover {
   background: var(--on-dark-fill-hover);
+  border-color: var(--gold);
   color: var(--on-dark);
 }
 

@@ -14,9 +14,6 @@
       {% if s.facebook_url %}<a href="{{ s.facebook_url }}" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>{% endif %}
       {% if s.mastodon_url %}<a href="{{ s.mastodon_url }}" target="_blank" rel="noopener" aria-label="Mastodon"><i class="fa-brands fa-mastodon"></i></a>{% endif %}
     </div>
-    {% if not minimal %}
-    {% if s.past_edition_url %}<a class="past-link" href="{{ s.past_edition_url }}">{{ s.past_edition_label }} &rarr;</a>{% endif %}
-    {% endif %}
     <div class="copyright">&copy; {% if edition %}{{ edition.year }}{% else %}{% now "Y" %}{% endif %} {{ s.brand_title }}</div>
   </div>
 </footer>
