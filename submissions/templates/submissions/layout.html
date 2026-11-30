@@ -1,0 +1,37 @@
+{% extends "conference/page.html" %}
+{% block title %}{% block page_title %}Submit an abstract{% endblock %} — {{ settings.conference.SiteSettings.brand_title }}{% endblock %}
+
+{% block extra_head %}
+<style>
+  .sub-wrap { max-width: 820px; margin: 0 auto; }
+  .sub-form p, .sub-field { margin: 0 0 1.1rem; }
+  .sub-form label { display: block; font-weight: 700; margin-bottom: .3rem; }
+  .sub-form input[type=text], .sub-form input[type=email], .sub-form input[type=password],
+  .sub-form select, .sub-form textarea {
+    width: 100%; padding: .65rem .8rem; font: inherit; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); }
+  .sub-form input:focus, .sub-form select:focus, .sub-form textarea:focus {
+    outline: none; border-color: var(--crimson); box-shadow: var(--ring); }
+  .sub-form input[disabled], .sub-form select[disabled], .sub-form textarea[disabled] { background: var(--blush); }
+  .sub-help { color: var(--muted); font-size: .9rem; margin-top: .25rem; }
+  .sub-errors, .errorlist { color: var(--crimson-light); font-weight: 600; list-style: none; padding: 0; margin: .3rem 0; }
+  .sub-author { border: 1px solid var(--line); border-radius: var(--r-md); padding: .9rem 1rem; margin-bottom: .8rem; background: var(--surface); }
+  .sub-author-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .8rem; }
+  .sub-author label.inline { display: inline-flex; align-items: center; gap: .4rem; font-weight: 400; margin-right: 1rem; }
+  .sub-card { border: 1px solid var(--line); border-radius: var(--r-md); padding: 1rem 1.2rem; margin-bottom: 1rem; background: var(--surface); }
+  .sub-card h3 { margin: 0 0 .3rem; }
+  .sub-status { display: inline-block; font-size: .8rem; font-weight: 700; padding: .1rem .6rem; border-radius: var(--r-pill); background: var(--panel); }
+  .sub-author-flags { margin-top: .6rem; }
+  .sub-footnote { margin-top: 1.5rem; }
+  .sub-actions { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; margin-top: 1.4rem; }
+  .sub-inline-form { display: inline; }
+</style>
+{% endblock %}
+
+{% block page_body %}
+<section class="section">
+  <div class="container sub-wrap">
+    {% for message in messages %}<div class="callout" role="status">{{ message }}</div>{% endfor %}
+    {% block sub_body %}{% endblock %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "wagtailadmin/base.html" %}
+{% load static %}
+{% block titletag %}Schedule board{% endblock %}
+{% block extra_css %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'conference/board.css' %}">
+{% endblock %}
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title="Schedule board" icon="time" %}
+  <div class="sb">
+    {% if not edition %}
+      <p>No edition exists yet. Add one under Settings first.</p>
+    {% else %}
+      <div class="sb-bar">
+        <label>Edition
+          <select onchange="location='?edition='+this.value">
+            {% for e in editions %}<option value="{{ e.pk }}" {% if e == edition %}selected{% endif %}>{{ e.year }}</option>{% endfor %}
+          </select>
+        </label>
+        <div id="sb-tabs" class="sb-tabs"></div>
+        <button type="button" id="sb-dup" class="button button-secondary button-small">Copy this day to…</button>
+        <button type="button" id="sb-undo" class="button button-secondary button-small" disabled>Undo</button>
+        <span id="sb-msg" class="sb-msg" role="status"></span>
+      </div>
+      <div id="sb-grid" class="sb-grid"></div>
+      <aside id="sb-drawer" class="sb-drawer" hidden>
+        <h2 id="sb-drawer-title">Session</h2>
+        <label>Title <input id="sb-f-title" type="text"></label>
+        <label>Type <select id="sb-f-type"></select></label>
+        <label>Day <select id="sb-f-day"></select></label>
+        <label>Room <select id="sb-f-room"></select></label>
+        <div class="sb-row">
+          <label>Start <input id="sb-f-start" type="time" step="300"></label>
+          <label>End <input id="sb-f-end" type="time" step="300"></label>
+        </div>
+        <div class="sb-row">
+          <button type="button" id="sb-save" class="button">Save</button>
+          <button type="button" id="sb-cancel" class="button button-secondary">Close</button>
+        </div>
+        <a id="sb-full" href="#">Full edit (abstract, people)</a>
+      </aside>
+    {% endif %}
+  </div>
+{% endblock %}
+{% block extra_js %}
+  {{ block.super }}
+  {{ board_config|json_script:"sb-config" }}
+  <script src="{% static 'conference/board.js' %}" defer></script>
+{% endblock %}

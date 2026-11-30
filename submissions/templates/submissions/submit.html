@@ -1,0 +1,16 @@
+{% extends "submissions/layout.html" %}
+{% block page_title %}Submit an abstract{% endblock %}
+{% block lede %}{% if call.intro %}<p class="lede">{{ call.intro }}</p>{% endif %}{% endblock %}
+{% block sub_body %}
+{% if call.closes %}<p class="sub-help">Submissions close {{ call.closes|date:"j F Y, H:i" }}.</p>{% endif %}
+<p class="sub-help">Already submitted? <a href="{% url 'submissions:access' %}">Log in to edit your submissions</a>.</p>
+
+<form method="post" class="sub-form" novalidate>
+  {% csrf_token %}
+  {% include "submissions/_fields.html" %}
+  <h3>Authors</h3>
+  <p class="sub-help">List every author in order. Leave unused rows blank.</p>
+  {% include "submissions/_authors.html" %}
+  <div class="sub-actions"><button type="submit" class="btn btn-primary">Submit abstract</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "wagtailadmin/base.html" %}
+{% block titletag %}Review scores{% endblock %}
+{% block extra_css %}{{ block.super }}{% include "submissions/admin/_styles.html" %}{% endblock %}
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title="Review scores" icon="list-ul" %}
+  <div class="nice-padding">
+  {% if not edition %}
+    <p>No edition exists yet.</p>
+  {% else %}
+    <form method="get" class="rv-bar">
+      <label>Edition
+        <select name="edition" onchange="this.form.submit()">
+          {% for e in editions %}<option value="{{ e.pk }}" {% if e == edition %}selected{% endif %}>{{ e.year }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Track
+        <select name="track" onchange="this.form.submit()">
+          <option value="">All</option>
+          {% for t in tracks %}<option value="{{ t.pk }}" {% if filters.track == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Status
+        <select name="status" onchange="this.form.submit()">
+          <option value="">All</option>
+          {% for value, label in statuses %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Sort by
+        <select name="sort" onchange="this.form.submit()">
+          <option value="number" {% if filters.sort == 'number' %}selected{% endif %}>Number</option>
+          <option value="average" {% if filters.sort == 'average' %}selected{% endif %}>Highest average</option>
+          <option value="spread" {% if filters.sort == 'spread' %}selected{% endif %}>Most disagreement</option>
+          <option value="reviews" {% if filters.sort == 'reviews' %}selected{% endif %}>Fewest reviews</option>
+        </select>
+      </label>
+    </form>
+
+    <p class="rv-muted">Scores are totals across all criteria (maximum {{ max_total }}). "Spread" is the gap between the highest and lowest reviewer total: a large spread means the reviewers disagree.</p>
+    <table class="rv-table">
+      <thead>
+        <tr>
+          <th>#</th><th>Title</th><th>Track</th><th>Status</th><th class="rv-num">Reviews</th>
+          <th class="rv-num">Average</th><th class="rv-num">Spread</th>
+          {% for c in criteria %}<th class="rv-num">{{ c.name }}</th>{% endfor %}
+          <th>Recommendations</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>{{ row.submission.number }}</td>
+          <td><a href="{% url 'submissions_submission_reviews' row.submission.pk %}">{{ row.submission.title }}</a></td>
+          <td>{{ row.submission.track.name|default:"" }}</td>
+          <td><span class="rv-pill">{{ row.submission.get_status_display }}</span></td>
+          <td class="rv-num">{{ row.completed }} / {{ row.assigned }}</td>
+          <td class="rv-num">{% if row.average is not None %}{{ row.average }} <span class="rv-muted">({{ row.percent }}%)</span>{% else %}–{% endif %}</td>
+          <td class="rv-num">{% if row.spread is not None %}{{ row.spread }}{% else %}–{% endif %}</td>
+          {% for v in row.per_criterion %}<td class="rv-num">{% if v is not None %}{{ v }}{% else %}–{% endif %}</td>{% endfor %}
+          <td>{{ row.recommendations }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="{{ criteria|length|add:8 }}">No abstracts match.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+  </div>
+{% endblock %}

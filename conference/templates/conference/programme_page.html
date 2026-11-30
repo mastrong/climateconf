@@ -1,0 +1,246 @@
+{% extends "conference/page.html" %}
+{% load static %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'programme.css' %}">{% endblock %}
+
+{% block head_class %}page-head--programme{% endblock %}
+{% block lede %}{% if page.intro %}<p class="lede">{{ page.intro }}</p>{% endif %}{% endblock %}
+{% block head_extra %}
+<div class="keys">
+{% for d in days %}<span><i class="sw" data-stream="{{ d.stream }}"></i>{{ d.weekday }} · {{ d.stream }}</span>{% endfor %}
+</div>
+{% endblock %}
+
+{% block page_body %}
+<div id="vc-program">
+ <div class="wrap">
+
+  <div class="days">
+   <div class="daytabs" role="tablist" aria-label="Conference days" id="daytabs"></div>
+   <div class="tools">
+    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+     <input id="vc-q" type="search" placeholder="Search talks, speakers, topics" aria-label="Search the programme" autocomplete="off"></label>
+    <div class="chips" id="chips"></div>
+   </div>
+  </div>
+
+  <main id="vc-list" aria-live="polite"></main>
+  {% if page.footnote %}<p class="note">{{ page.footnote }}</p>{% endif %}
+ </div>
+</div>
+
+{{ program|json_script:"vc-program-data" }}
+<script>
+(function(){
+const SHOW_PHASES = false; // set to true to show the thematic phase (Seeing, Feeling, Questioning, Co-creating, Acting) on each talk
+
+const DATA = JSON.parse(document.getElementById("vc-program-data").textContent);
+const SESSIONS = DATA.sessions;
+const DAYS = DATA.days;
+const AFFIL = DATA.affil;
+const TZ = DATA.timezone;
+const PFX = DATA.storage_prefix;
+const FILTERS = [["all","All"],["Talk","Talks"],["Workshop","Workshops"],["Paper","Papers"],["mine","My programme"]];
+
+const $ = (s,el=document)=>el.querySelector(s);
+const esc = s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const mins = t=>{const [h,m]=t.split(":").map(Number);return h*60+m};
+const dur = s=>mins(s.end)-mins(s.start);
+const key = s=>s.id ? "s"+s.id : "d"+s.day+"-"+s.start.replace(":","")+"-"+s.title.toLowerCase().replace(/[^a-z]+/g,"-").slice(0,20);
+
+let stars = new Set();
+try{ stars = new Set(JSON.parse(localStorage.getItem(PFX+"-stars")||"[]")) }catch(e){}
+const saveStars = ()=>{ try{ localStorage.setItem(PFX+"-stars",JSON.stringify([...stars])) }catch(e){} };
+
+const state = {day:1, filter:"all", q:"", open:new Set()};
+try{ const d=+localStorage.getItem(PFX+"-day"); if(d>=1&&d<=3) state.day=d }catch(e){}
+
+// Live "now" in the conference time zone during the conference
+function confNow(){
+  try{
+    const p = new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());
+    const g = t=>p.find(x=>x.type===t).value;
+    return {date:`${g("year")}-${g("month")}-${g("day")}`, m:(+g("hour")%24)*60+ +g("minute")};
+  }catch(e){ return null }
+}
+const now = confNow();
+const today = now && DAYS.find(d=>d.iso===now.date);
+if(today) state.day = today.n;
+const isLive = s=> today && s.day===today.n && now.m>=mins(s.start) && now.m<mins(s.end);
+
+// Deep link: #s38 opens that session
+function fromHash(){
+  const h = decodeURIComponent(location.hash.slice(1));
+  if(!h) return;
+  const s = SESSIONS.find(x=>key(x)===h);
+  if(s){ state.day=s.day; state.open.add(h); state.q=""; state.filter="all"; $("#vc-q").value=""; render(); setTimeout(()=>{ const el=document.getElementById(h); el && el.scrollIntoView({block:"start"}) },60) }
+}
+
+// Day tabs
+const tabs = $("#daytabs");
+tabs.innerHTML = DAYS.map(d=>`<button class="daytab" role="tab" data-stream="${d.stream}" data-day="${d.n}" id="vc-tab-${d.n}"><span class="d">${d.label}</span><span class="s">${d.stream}</span></button>`).join("");
+tabs.addEventListener("click",e=>{ const b=e.target.closest(".daytab"); if(!b) return; state.day=+b.dataset.day; try{localStorage.setItem(PFX+"-day",state.day)}catch(e){} render(); window.scrollTo({top:Math.min(window.scrollY, $("#vc-program .days").offsetTop), behavior:"smooth"}) });
+
+// Filter chips
+const chips = $("#chips");
+function drawChips(){
+  chips.innerHTML = FILTERS.map(([v,l])=>`<button class="chip" aria-pressed="${state.filter===v}" data-f="${v}">${l}${v==="mine"&&stars.size?` (${stars.size})`:""}</button>`).join("");
+}
+chips.addEventListener("click",e=>{ const b=e.target.closest(".chip"); if(!b) return; state.filter=b.dataset.f; render() });
+$("#vc-q").addEventListener("input",e=>{ state.q=e.target.value.trim().toLowerCase(); render() });
+
+const starBtn = (k,label)=>`<button class="star" data-star="${k}" aria-pressed="${stars.has(k)}" aria-label="${stars.has(k)?"Remove from":"Add to"} my programme: ${esc(label)}" title="${stars.has(k)?"In my programme":"Add to my programme"}"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z" stroke-linejoin="round"></path></svg></button>`;
+
+function absBlock(s,k){
+  const paras = s.abstract ? s.abstract.split(/\n\s*\n/).map(p=>`<p>${esc(p.trim())}</p>`).join("") : "";
+  const extra = [];
+  const panelHtml = s.panel ? `<div class="panel"><h5>Panelists</h5><ul>${s.panel.map(([n,o])=>`<li><b>${esc(n)}</b> <span>${esc(o)}</span></li>`).join("")}</ul>${s.chair?`<p><span>Chair</span> <b>${esc(s.chair[0])}</b> · ${esc(s.chair[1])}</p>`:""}${s.intro?`<p><span>Introduction</span> <b>${esc(s.intro[0])}</b> · ${esc(s.intro[1])}</p>`:""}</div>` : "";
+  if(s.placeholder) extra.push(`<span class="soon">Placeholder text · final abstract coming soon</span>`);
+  if(s.authors) extra.push(`Submitted by ${esc(s.authors)}`);
+  if(SHOW_PHASES && s.phase) extra.push(`<span class="phase">${esc(s.phase)}</span>`);
+  extra.push(`<button type="button" data-copy="${k}">Copy link to this session</button>`);
+  return `<div class="abs" id="${k}-abs" ${state.open.has(k)?"":"hidden"}>${paras}${panelHtml}<div class="foot">${extra.map(x=>`<span>${x}</span>`).join("")}</div></div>`;
+}
+
+// All presenters get equal weight: "A and B", "A, B and C"
+function names(s){
+  const L = (s.speakers && s.speakers.length) ? s.speakers : (s.speaker ? [s.speaker] : []);
+  const b = L.map(n=>`<b>${esc(n)}</b>`);
+  return b.length<2 ? (b[0]||"") : b.slice(0,-1).join(", ")+" and "+b[b.length-1];
+}
+function sessionCard(s){
+  const k = key(s), open = state.open.has(k), live = isLive(s);
+  const isKey = s.type==="Keynote", isRT = s.type==="Round table";
+  const parallel = s.room!=="Main hall";
+  const cls = ["card", (isKey||isRT)?"feature":"", parallel?"parallel":"", live?"live":""].join(" ");
+  const who = isRT ? (s.sponsor?`Sponsored by <b>${esc(s.sponsor)}</b>`:"") : isKey ? `<b>${esc(s.speaker)}</b>${AFFIL[s.speaker]?` · ${esc(AFFIL[s.speaker])}`:""}` : names(s);
+  const canOpen = !!s.abstract;
+  const titleEl = canOpen
+    ? `<button class="title" aria-expanded="${open}" aria-controls="${k}-abs" data-toggle="${k}">${esc(s.title)}<span class="caret" aria-hidden="true">›</span></button>`
+    : `<div class="title">${esc(s.title)}</div>`;
+  const meta = [
+    live?`<span class="nowpill">Now</span>`:"",
+    parallel?`<span class="room">Parallel track</span><span class="where">${esc(s.room)}</span>`:"",
+    `<span class="t">${esc(s.type)}</span>`,
+    `<span>${dur(s)} min</span>`
+  ].join("");
+  return `<div class="${cls}" id="${k}" data-stream="${DAYS[s.day-1].stream}">
+    <div class="meta">${meta}</div>
+    <div class="head"><div>${titleEl}${who?`<div class="who">${who}</div>`:""}</div>${(s.id||isKey||isRT)?starBtn(k,s.title):""}</div>
+    ${canOpen?absBlock(s,k):""}
+  </div>`;
+}
+
+function paperBlock(intro, papers, dayStream){
+  const k = "d2-papers";
+  const live = papers.some(isLive) || (intro && isLive(intro));
+  const items = papers.map(p=>{
+    const pk = key(p), open=state.open.has(pk);
+    return `<div class="paper" id="${pk}">
+      <div class="pt">${p.start}</div>
+      <div><button class="title" aria-expanded="${open}" aria-controls="${pk}-abs" data-toggle="${pk}">${esc(p.title)}<span class="caret" aria-hidden="true">›</span></button><div class="who">${names(p)}</div>${absBlock(p,pk)}</div>
+      ${starBtn(pk,p.title)}
+    </div>`}).join("");
+  return `<div class="card${live?" live":""}" id="${k}" data-stream="${dayStream}">
+    <div class="meta">${live?`<span class="nowpill">Now</span>`:""}<span class="t">Paper session</span><span>${papers.length} papers</span></div>
+    <div class="title static">Paper presentations</div>
+    ${intro?`<div class="who">Introduced by <b>Larissa Naylor</b></div>`:""}
+    <div class="papers">${items}</div>
+  </div>`;
+}
+
+function matches(s){
+  if(state.filter==="mine" && !stars.has(key(s))) return false;
+  if(["Talk","Workshop","Paper"].includes(state.filter) && s.type!==state.filter) return false;
+  if(state.q){
+    const hay = [s.title,s.speaker,s.abstract||"",s.room,s.type,s.authors||"",JSON.stringify(s.panel||[]),JSON.stringify(s.chair||[]),JSON.stringify(s.intro||[]),s.sponsor||""].join(" ").toLowerCase();
+    if(!state.q.split(/\s+/).every(w=>hay.includes(w))) return false;
+  }
+  return true;
+}
+
+function dayList(d, filtered){
+  let list = SESSIONS.filter(s=>s.day===d.n).sort((a,b)=>a.start.localeCompare(b.start));
+  const narrowing = filtered;
+  if(narrowing) list = list.filter(s=>(s.id || s.type==="Keynote" || s.type==="Round table") && matches(s));
+  // group papers
+  const out=[]; let lastStart=null;
+  const papers = list.filter(s=>s.type==="Paper");
+  const intro = list.find(s=>/paper session/i.test(s.title));
+  let paperDone=false;
+  for(const s of list){
+    if(s.type==="Paper" || s===intro){
+      if(paperDone) continue; paperDone=true;
+      if(!papers.length) continue;
+      const first = intro||papers[0], last = papers[papers.length-1];
+      out.push({start:first.start,end:last.end,html:paperBlock(intro,papers,d.stream)});
+      continue;
+    }
+    const interlude = ["Break","Plenary","Social"].includes(s.type) || (s.type==="Round table" && !s.abstract);
+    const html = interlude
+      ? `<div class="interlude${isLive(s)?" card live":""}" data-stream="${d.stream}">${isLive(s)?`<span class="meta"><span class="nowpill">Now</span></span>`:""}<b>${esc(s.title)}</b>${s.room!=="Main hall"?`<span>${esc(s.room)}</span>`:""}</div>`
+      : sessionCard(s);
+    out.push({start:s.start,end:s.end,html,ws:s.type==="Workshop",stream:d.stream});
+  }
+  return out.map(r=>{
+    const cont = !r.ws && r.start===lastStart; lastStart = r.ws ? null : r.start;
+    return `<li class="row${cont?" cont":""}${r.ws?" ws":""}"${r.ws?` data-stream="${r.stream}"`:""}><div class="time">${r.start}<small>– ${r.end}</small></div><div class="body">${r.html}</div></li>`;
+  }).join("");
+}
+
+function render(){
+  drawChips();
+  [...tabs.children].forEach(b=>b.setAttribute("aria-selected", +b.dataset.day===state.day && !state.q && state.filter==="all" ? "true" : (+b.dataset.day===state.day?"true":"false")));
+  const list = $("#vc-list");
+  const filtered = !!state.q || state.filter!=="all";
+  const days = state.q || state.filter==="mine" ? DAYS : [DAYS[state.day-1]];
+  let html="";
+  for(const d of days){
+    const rows = dayList(d, filtered);
+    if(!rows && days.length>1) continue;
+    const head = days.length>1 || true;
+    html += `<section data-stream="${d.stream}" aria-labelledby="h-${d.n}">
+      <div class="dayhead"><h2 id="h-${d.n}">${d.long}</h2><p>${d.stream} stream${d.n===2?" · Conference dinner 19:30":""}</p></div>
+      ${rows?`<ol class="tl">${rows}</ol>`:`<p class="empty">No sessions match on this day.</p>`}
+    </section>`;
+  }
+  if(!html) html = state.filter==="mine"
+    ? `<p class="empty">Your programme is empty. Tap the star next to any talk, workshop or paper to add it here.</p>`
+    : `<p class="empty">No sessions match “${esc(state.q)}”. Try a speaker’s surname or a topic such as “satellite” or “co-design”.</p>`;
+  list.innerHTML = html;
+}
+
+// Delegated actions
+$("#vc-list").addEventListener("click",e=>{
+  const t = e.target.closest("[data-toggle]");
+  if(t){ const k=t.dataset.toggle; state.open.has(k)?state.open.delete(k):state.open.add(k);
+    t.setAttribute("aria-expanded",state.open.has(k)); const a=document.getElementById(k+"-abs"); if(a) a.hidden=!state.open.has(k); return; }
+  const st = e.target.closest("[data-star]");
+  if(st){ const k=st.dataset.star; stars.has(k)?stars.delete(k):stars.add(k); saveStars(); render(); return; }
+  const cp = e.target.closest("[data-copy]");
+  if(cp){ const url = location.href.split("#")[0]+"#"+cp.dataset.copy;
+    const done=()=>{ cp.textContent="Link copied"; setTimeout(()=>cp.textContent="Copy link to this session",1800) };
+    try{ navigator.clipboard.writeText(url).then(done,()=>{ history.replaceState(null,"","#"+cp.dataset.copy); cp.textContent="Link added to address bar" }) }catch(err){ history.replaceState(null,"","#"+cp.dataset.copy); cp.textContent="Link added to address bar" }
+  }
+});
+window.addEventListener("hashchange",fromHash);
+
+render();
+fromHash();
+if(today){ const live=document.querySelector("#vc-program .live"); live && live.scrollIntoView({block:"center"}) }
+})();
+</script>
+
+
+<script>
+/* --nav-h is set by script.js; this sets the day bar's height for deep-link offsets */
+(function(){
+  const days = document.querySelector("#vc-program .days");
+  if(!days) return;
+  const set = () => document.documentElement.style.setProperty("--days-h", days.offsetHeight + "px");
+  set();
+  window.addEventListener("resize", set);
+  window.addEventListener("load", set);
+})();
+</script>
+{% endblock %}

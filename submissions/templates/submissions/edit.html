@@ -1,0 +1,21 @@
+{% extends "submissions/layout.html" %}
+{% block page_title %}Submission #{{ submission.number }}{% endblock %}
+{% block head_extra %}<p class="page-head__meta"><span class="sub-status">{{ submission.get_status_display }}</span></p>{% endblock %}
+{% block sub_body %}
+{% if not editable %}
+  <p class="callout">This submission can no longer be edited{% if call and not call.can_edit %} (the editing deadline has passed){% endif %}. Contact us if you need a change.</p>
+{% endif %}
+
+<form method="post" class="sub-form" novalidate>
+  {% csrf_token %}
+  {% include "submissions/_fields.html" %}
+  <h3>Authors</h3>
+  {% include "submissions/_authors.html" %}
+  <div class="sub-actions">
+    {% if editable %}<button type="submit" class="btn btn-primary">Save changes</button>{% endif %}
+    <a class="btn btn-outline" href="{% url 'submissions:mine' %}">Back</a>
+    {% if editable %}<button type="submit" name="withdraw" value="1" class="btn btn-outline"
+      onclick="return confirm('Withdraw this submission? This cannot be undone.');">Withdraw</button>{% endif %}
+  </div>
+</form>
+{% endblock %}

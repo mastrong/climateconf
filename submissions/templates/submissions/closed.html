@@ -1,0 +1,12 @@
+{% extends "submissions/layout.html" %}
+{% block page_title %}Submissions are closed{% endblock %}
+{% block lede %}
+{% if not_yet_open %}
+  <p class="lede">The call for abstracts opens {{ call.opens|date:"j F Y" }}.</p>
+{% else %}
+  <p class="lede">The call for abstracts is not currently open.</p>
+{% endif %}
+{% endblock %}
+{% block sub_body %}
+<p><a href="{% url 'submissions:access' %}">Already submitted? Log in to view your submissions.</a></p>
+{% endblock %}

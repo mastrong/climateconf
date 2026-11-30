@@ -1,0 +1,28 @@
+{% extends "conference/page.html" %}
+
+{% block lede %}{% if page.intro %}<p class="lede">{{ page.intro }}</p>{% endif %}{% endblock %}
+
+{% block page_body %}
+<section id="institutions" class="section">
+  <div class="container container--narrow">
+    <div id="institutionsList">
+      {% for cat in categories %}
+        <h2 class="institution-category">{{ cat.name }}</h2>
+        {% for inst in cat.institutions.all %}
+        <div class="institution-full">
+          <div class="institution-multi-logos">
+            {% for l in inst.logos.all %}
+            <a href="{{ l.href|default:'#' }}" target="_blank" rel="noopener noreferrer">
+              <div class="institution-logo" style="background-image:url('{{ l.image.file.url }}')"></div>
+            </a>
+            {% endfor %}
+          </div>
+          <h3>{{ inst.name }}</h3>
+          {{ inst.text|linebreaks }}
+        </div>
+        {% endfor %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,22 +1,4 @@
-{% extends "base.html" %}
-{% load static %}
-
-{% block content %}
-
-  <header class="hero">
-    <div>
-      <div class="eyebrow">Mexico City, Mexico &bull; 18&ndash;20 October 2027</div>
-      <h1>Visualising Climate 2027</h1>
-      <p class="announce">The global conference on climate data visualisation comes to<br>Mexico City.</p>
-      <p class="announce announce-hosts">Hosted by Universidad Iberoamericana and UAM Cuajimalpa.</p>
-      <span class="reg-badge">Registration &amp; submissions open January 2027</span>
-      <p class="lede">
-        The first global conference dedicated to how data visualisation can transform public understanding of our
-        changing planet and support informed decision-making in the face of climate challenges.
-      </p>
-    </div>
-    <div class="hero-logo">
-      <svg class="vc-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1362.46 1296.72">
+<svg class="vc-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1362.46 1296.72">
         <defs>
           <style>
             @keyframes vc-popup {
@@ -53,7 +35,7 @@
               animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
             }
 
-            path {
+            .vc-logo path {
               stroke: #fff;
               stroke-miterlimit: 10;
               stroke-width: 3px;
@@ -302,42 +284,3 @@
                 fill="#1f386b"></path>
         </g>
       </svg>
-    </div>
-  </header>
-
-  <section id="about" class="section about">
-    <div class="container">
-      <div>
-        <h2>About the Conference</h2>
-        <p class="desc">
-          In an era of accelerating climate crisis, the role of clear, compelling, and actionable communication has
-          never been more critical.
-        </p>
-        <p class="desc">
-          <i>Visualising Climate</i> is the first global conference on data visualisation for climate and environmental
-          sciences. Bringing together scientists, artists, communicators, and journalists, this event serves as a
-          meeting point between data and storytelling, evidence and perception, art and science.
-        </p>
-        <p class="desc">
-          Over three days of talks, workshops, and informal conversations, participants will delve into how data can be
-          visualised to inform, engage, inspire action, and influence policy. After a sold-out 2026 edition in Bologna,
-          the conference travels to Mexico City for 2027.
-        </p>
-        <p class="desc">
-          <i>Visualising Climate</i> is where the worlds of information and imagination collide to reshape how we see
-          and respond to a changing climate and its impacts and risks for humanity and ecosystems. Come
-          <strong>see</strong> the data and <strong>imagine</strong> new ways forward.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <section id="organizers" class="section">
-    <div class="container">
-      <h2>Organizing Committee</h2>
-      <div id="committee" class="speakers-grid">
-      </div>
-    </div>
-  </section>
-
-{% endblock content %}

@@ -1,0 +1,50 @@
+{% extends "conference/base.html" %}
+{% load static wagtailcore_tags %}
+
+{# Teaser page: no site navigation, no links to other pages, no partner strip. #}
+{% block title %}{{ page.headline }}{% endblock %}
+{% block body_class %}coming-soon has-hero{% endblock %}
+
+{% block nav %}
+<nav class="nav">
+  <div class="nav-inner">
+    <span class="brand">
+      <div id="vcLogoHeader" class="vc-logo"></div>
+      <span class="brand-title">{{ page.headline }}</span>
+    </span>
+  </div>
+</nav>
+{% endblock %}
+
+{% block partners %}{% endblock %}
+{% block footer %}{% include "conference/includes/footer.html" with minimal=True %}{% endblock %}
+
+{% block content %}
+<header class="hero">
+  <div>
+    <div class="eyebrow">{{ page.eyebrow }}</div>
+    <h1>{{ page.headline }}</h1>
+    {% if page.announce %}<p class="announce">{{ page.announce|linebreaksbr }}</p>{% endif %}
+    {% if page.badge %}<span class="reg-badge">{{ page.badge }}</span>{% endif %}
+    {% if page.lede %}<p class="lede">{{ page.lede }}</p>{% endif %}
+  </div>
+  <div class="hero-logo">
+    {% include "conference/includes/hero_logo.html" %}
+  </div>
+  {% include "conference/includes/band_hero.html" %}
+</header>
+
+{% if page.about_body %}
+<section id="about" class="section about">
+  <div class="container">
+    <div>
+      <h2>{{ page.about_heading }}</h2>
+      {% with s=settings.conference.SiteSettings %}{% if s.past_edition_url %}<a class="past-link" href="{{ s.past_edition_url }}">{{ s.past_edition_label }} &rarr;</a>{% endif %}{% endwith %}
+      <div class="desc-body">{{ page.about_body|richtext }}</div>
+      {% if page.about_callout %}<div class="callout callout--dark">{{ page.about_callout|richtext }}</div>{% endif %}
+    </div>
+  </div>
+</section>
+{% include "conference/includes/band_about.html" %}
+{% endif %}
+{% endblock %}

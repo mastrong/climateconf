@@ -1,0 +1,14 @@
+{% extends "submissions/layout.html" %}
+{% block page_title %}Your submissions{% endblock %}
+{% block lede %}<p class="lede">Log in with the email address and 6-digit PIN you chose when you submitted.</p>{% endblock %}
+{% block sub_body %}
+<form method="post" class="sub-form container--tight" novalidate>
+  {% csrf_token %}
+  {% include "submissions/_fields.html" %}
+  <div class="sub-actions"><button type="submit" class="btn btn-primary">Log in</button></div>
+</form>
+<p class="sub-help sub-footnote">
+  Forgotten your PIN? Contact <a href="mailto:{{ settings.conference.SiteSettings.contact_email }}">{{ settings.conference.SiteSettings.contact_email }}</a> and we will reset it.
+  Not submitted yet? <a href="{% url 'submissions:submit' %}">Submit an abstract</a>.
+</p>
+{% endblock %}

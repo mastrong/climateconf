@@ -1,0 +1,24 @@
+{% extends "conference/base.html" %}
+{% load conference_tags %}
+{% comment %}
+  Every page except Home: the header (eyebrow, title, lede) on the hero's warm
+  ground, closed by the page contour band, then the page body on cream.
+  Blocks: eyebrow, page_title, lede, head_extra, page_body; head_class widens
+  or narrows the header to match the body column.
+{% endcomment %}
+
+{% block body_class %}has-hero{% endblock %}
+
+{% block content %}
+{% if not edition %}{% current_edition as edition %}{% endif %}
+<header class="page-head {% block head_class %}page-head--narrow{% endblock %}">
+  <div class="page-head__inner">
+    <div class="eyebrow">{% block eyebrow %}{% if edition %}{{ edition.city }}, {{ edition.country }} · {{ edition.date_range }}{% endif %}{% endblock %}</div>
+    <h1>{% block page_title %}{{ page.title }}{% endblock %}</h1>
+    {% block lede %}{% endblock %}
+    {% block head_extra %}{% endblock %}
+  </div>
+  {% include "conference/includes/band_page.html" %}
+</header>
+{% block page_body %}{% endblock %}
+{% endblock %}
