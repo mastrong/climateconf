@@ -9,3 +9,4 @@ staticfiles/
 __pycache__
 .claude
 /.claude/
+db.sqlite3.bak*
