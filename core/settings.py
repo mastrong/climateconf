@@ -171,15 +171,25 @@ WAGTAILDOCS_EXTENSIONS = ['pdf', 'png', 'jpg', 'jpeg', 'svg']
 TRUST_X_FORWARDED_FOR = os.environ.get('TRUST_X_FORWARDED_FOR', 'False') == 'True'
 
 # Email (Proton Mail SMTP submission, uses an SMTP token, not the account password)
-EMAIL_HOST_USER = os.environ.get("PROTON_SMTP_USER", "")
-EMAIL_HOST_PASSWORD = os.environ.get("PROTON_SMTP_TOKEN", "")
-if EMAIL_HOST_PASSWORD:
-    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+_smtp_user = os.environ.get("PROTON_SMTP_USER", "")
+_smtp_token = os.environ.get("PROTON_SMTP_TOKEN", "")
+if _smtp_token:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": "smtp.protonmail.ch",
+                "port": 587,
+                "username": _smtp_user,
+                "password": _smtp_token,
+                "use_tls": True,
+            },
+        },
+    }
 else:
     # No token configured (e.g. local dev): print emails to the console instead
-    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
-EMAIL_HOST = "smtp.protonmail.ch"
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-DEFAULT_FROM_EMAIL = EMAIL_HOST_USER or "webmaster@localhost"
+    MAILERS = {
+        "default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"},
+    }
+DEFAULT_FROM_EMAIL = _smtp_user or "webmaster@localhost"
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
