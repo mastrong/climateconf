@@ -408,7 +408,7 @@ class SiteSettings(ClusterableModel, BaseSiteSetting):
 
 
 class PartnerLogo(Orderable):
-    ROWS = [('wide', 'Top row (large)'), ('row', 'Second row')]
+    ROWS = [('wide', 'Top row (large)'), ('row', 'Second row'), ('hosts', 'Third row (hosts)')]
 
     settings = ParentalKey(SiteSettings, on_delete=models.CASCADE, related_name='partner_logos')
     image = models.ForeignKey('wagtailimages.Image', on_delete=models.CASCADE, related_name='+')

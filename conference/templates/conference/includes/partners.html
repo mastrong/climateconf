@@ -14,6 +14,11 @@
         <a href="{{ l.href }}">{% image l.image max-400x150 alt=l.alt %}</a>
         {% endif %}{% endfor %}
       </div>
+      <div class="logo-row logo-row-hosts">
+        {% for l in s.partner_logos.all %}{% if l.row == 'hosts' %}
+        <a href="{{ l.href }}">{% image l.image max-400x150 alt=l.alt %}</a>
+        {% endif %}{% endfor %}
+      </div>
     </div>
   </div>
 </section>
