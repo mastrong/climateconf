@@ -75,6 +75,12 @@ def convert_assignments(apps, schema_editor):
         a.save(update_fields=['member'])
 
 
+def flush_deferred_constraints(apps, schema_editor):
+    """PostgreSQL refuses to ALTER a table with deferred FK checks still pending from the data conversion."""
+    if schema_editor.connection.vendor == 'postgresql':
+        schema_editor.execute('SET CONSTRAINTS ALL IMMEDIATE')
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -94,6 +100,7 @@ class Migration(migrations.Migration):
             ),
         ),
         migrations.RunPython(convert_assignments, migrations.RunPython.noop),
+        migrations.RunPython(flush_deferred_constraints, flush_deferred_constraints),
         migrations.RemoveConstraint(model_name="reviewassignment", name="unique_assignment"),
         migrations.RemoveField(model_name="reviewassignment", name="committee_member"),
         migrations.RemoveField(model_name="reviewassignment", name="reviewer"),
