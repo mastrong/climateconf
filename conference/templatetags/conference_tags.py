@@ -29,6 +29,12 @@ def about_pages(context):
     return [p for p in _children(context) if getattr(p, 'in_about_menu', False)]
 
 
+@register.filter
+def split_csv(value):
+    """'a,b,c' -> ['a', 'b', 'c'] (for exact membership tests in templates)."""
+    return [s.strip() for s in value.split(',')]
+
+
 @register.simple_tag
 def current_edition():
     return Edition.objects.first()

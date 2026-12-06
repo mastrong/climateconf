@@ -32,11 +32,13 @@
           <a href="/#about">About the Conference</a>
           <a href="/#organizers">Organising Committee</a>
           {% about_pages as about %}
-          {% for item in about %}<a href="{% pageurl item %}">{{ item.title }}</a>{% endfor %}
+          {# TEMP: hiding General Information, Terms and Conditions, Privacy Policy. Remove the slug check to restore. #}
+          {% for item in about %}{% if item.slug not in "info,terms-conditions,privacy"|split_csv %}<a href="{% pageurl item %}">{{ item.title }}</a>{% endif %}{% endfor %}
         </div>
       </div>
       {% menu_pages as menu %}
-      {% for item in menu %}<a class="link" href="{% pageurl item %}">{{ item.title }}</a>{% endfor %}
+      {# TEMP: hiding Programme and Submissions. Remove the slug check to restore. #}
+      {% for item in menu %}{% if item.slug not in "programme,submissions"|split_csv %}<a class="link" href="{% pageurl item %}">{{ item.title }}</a>{% endif %}{% endfor %}
     </div>
     <button class="nav-toggle" aria-label="Toggle navigation">
       <span></span><span></span><span></span>
