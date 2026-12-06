@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+import sys
 
 from dotenv import load_dotenv
 
@@ -42,6 +43,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.postgres',
 
     'core',
     'climaviz',
@@ -98,12 +100,36 @@ WSGI_APPLICATION = 'core.wsgi.application'
 
 
 # Database
-# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
+# https://docs.djangoproject.com/en/6.1/ref/settings/#databases
+# PostgreSQL via psycopg 3, configured by POSTGRES_* env vars. The defaults match the local Docker database
+# (`docker compose up -d`, see docker-compose.yml).
+#
+# `manage.py test` never uses POSTGRES_*: the test runner creates and drops test_<name> and migrates it backwards
+# and forwards, which must not happen on a shared server. It reads TEST_POSTGRES_* instead, defaulting to Docker.
+
+
+def _env(name, default):
+    """An env var, treating a blank value (`NAME=`) as unset."""
+    return os.environ.get(name) or default
+
+
+_TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
+_DB = 'TEST_POSTGRES_' if _TESTING else 'POSTGRES_'
+_db_host = _env(_DB + 'HOST', 'localhost')
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': _env(_DB + 'DB', 'climaviz'),
+        'USER': _env(_DB + 'USER', 'climaviz'),
+        'PASSWORD': _env(_DB + 'PASSWORD', 'climaviz'),
+        'HOST': _db_host,
+        'PORT': _env(_DB + 'PORT', '5433'),
+        'CONN_MAX_AGE': int(_env('POSTGRES_CONN_MAX_AGE', '60')),
+        'CONN_HEALTH_CHECKS': True,
+        # Encrypt anything that leaves the machine; 'prefer' would silently fall back to plaintext.
+        'OPTIONS': {'sslmode': _env(_DB + 'SSLMODE',
+                                    'prefer' if _db_host in ('localhost', '127.0.0.1', '::1') else 'require')},
     }
 }
 

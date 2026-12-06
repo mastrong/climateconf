@@ -77,6 +77,10 @@ pillow==13.0.0
     #   wagtail
 pillow-heif==1.8.1
     # via willow
+psycopg==3.3.9
+    # via climaviz-django
+psycopg-binary==3.3.9 ; implementation_name != 'pypy'
+    # via psycopg
 pydantic==2.14.1
     # via
     #   django-ninja
@@ -106,7 +110,9 @@ typing-extensions==4.16.0
 typing-inspection==0.4.4
     # via pydantic
 tzdata==2025.2 ; sys_platform == 'win32'
-    # via django
+    # via
+    #   django
+    #   psycopg
 urllib3==2.8.0
     # via requests
 wagtail==8.1

@@ -8,6 +8,7 @@ dependencies = [
     "django-crispy-forms>=2.5",
     "gunicorn>=23.0.0",
     "pillow>=13.0.0",
+    "psycopg[binary]>=3.2",
     "python-dotenv>=1.2.1",
     "wagtail>=8,<9",
     "whitenoise>=6.11.0",

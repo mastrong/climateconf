@@ -1,0 +1,16 @@
+# Local development database. Start with: docker compose up -d
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: climaviz
+      POSTGRES_USER: climaviz
+      POSTGRES_PASSWORD: climaviz
+    ports:
+      - "5433:5432"  # 5433 on the host to avoid clashing with other local Postgres instances
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+volumes:
+  pgdata:

@@ -73,7 +73,7 @@ def board_save(request):
     data = json.loads(request.body)
     with transaction.atomic():
         if data.get('pk'):
-            s = Session.objects.select_for_update().select_related('day').filter(pk=data['pk']).first()
+            s = Session.objects.select_for_update(of=('self',)).select_related('day').filter(pk=data['pk']).first()
             if s is None:
                 return JsonResponse({'error': 'This session no longer exists.'}, status=404)
             if 'version' in data and data['version'] != _version(s):
