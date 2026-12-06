@@ -1,9 +1,10 @@
 from django import forms
-from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.forms import formset_factory
 
-from .models import REVIEWERS_GROUP, Review, Submission, Submitter
+from conference.models import ReviewCommitteeMember
+
+from .models import Review, Submission, Submitter
 
 # One message for wrong PIN, locked account and unknown email, so the form can't be used to find out
 # which emails have submitted.
@@ -134,11 +135,10 @@ class AssignForm(forms.Form):
                   'are chosen automatically, least-loaded first, topping each abstract up to that many.')
     notify = forms.BooleanField(required=False, label='Email reviewers about their new assignments')
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, edition, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['reviewers'].queryset = (
-            get_user_model().objects.filter(groups__name=REVIEWERS_GROUP, is_active=True)
-            .select_related('reviewer_profile').order_by('last_name', 'first_name', 'username'))
-        self.fields['reviewers'].label_from_instance = lambda u: (
-            f'{u.get_full_name() or u.get_username()}'
-            + (f' ({u.reviewer_profile.affiliation})' if hasattr(u, 'reviewer_profile') and u.reviewer_profile.affiliation else ''))
+        # This edition's committee members who have a login (an email on their committee entry)
+        self.fields['reviewers'].queryset = ReviewCommitteeMember.objects.filter(
+            edition=edition, user__isnull=False, user__is_active=True).order_by('name')
+        self.fields['reviewers'].label_from_instance = lambda m: (
+            m.name + (f' ({m.institution})' if m.institution else ''))

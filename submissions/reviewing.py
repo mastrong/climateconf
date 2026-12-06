@@ -12,11 +12,10 @@ def _norm(text):
 
 
 def conflict_reason(reviewer, submission):
-    """Why `reviewer` shouldn't review `submission`, or '' if there is no conflict.
-    Checks email matches (author, co-author, submitter) and identical affiliation text."""
+    """Why `reviewer` (a ReviewCommitteeMember) shouldn't review `submission`, or '' if there is no conflict.
+    Checks email matches (author, co-author, submitter) and identical institution/affiliation text."""
     email = _norm(reviewer.email)
-    profile = getattr(reviewer, 'reviewer_profile', None)
-    affiliation = _norm(profile.affiliation) if profile else ''
+    affiliation = _norm(reviewer.institution)
     if email and email == _norm(submission.submitter.email):
         return 'is the submitter'
     for author in submission.authors.all():
@@ -31,11 +30,11 @@ def conflict_reason(reviewer, submission):
 class AssignResult:
     assignments: list = field(default_factory=list)
     conflicts: int = 0          # reviewer/submission pairs skipped for a conflict
-    short: list = field(default_factory=list)  # submission numbers that couldn't reach the requested count
+    short: list = field(default_factory=list)  # submission IDs that couldn't reach the requested count
 
 
 def assign_reviewers(submissions, reviewers, per_submission=None):
-    """Assign reviewers to submissions.
+    """Assign reviewers (ReviewCommitteeMembers) to submissions.
 
     per_submission=None gives every chosen reviewer every submission. With a number, each submission is topped
     up to that many active reviewers, picking the least-loaded eligible reviewers first so work is spread evenly.
@@ -64,12 +63,9 @@ def assign_reviewers(submissions, reviewers, per_submission=None):
                 need = max(per_submission - active, 0)
                 chosen = eligible[:need]
                 if len(chosen) < need:
-                    result.short.append(sub.number)
+                    result.short.append(sub.submission_id)
             for reviewer in chosen:
-                profile = getattr(reviewer, 'reviewer_profile', None)
-                result.assignments.append(ReviewAssignment(
-                    submission=sub, reviewer=reviewer,
-                    committee_member=profile.committee_member if profile else None))
+                result.assignments.append(ReviewAssignment(submission=sub, reviewer=reviewer))
                 loads[reviewer.pk] += 1
         ReviewAssignment.objects.bulk_create(result.assignments)
         Submission.objects.filter(pk__in={a.submission_id for a in result.assignments},
@@ -94,7 +90,7 @@ def score_rows(edition, track=None, status=None, sort='number'):
     reviewers (max - min total, to spot disagreement), recommendation counts and per-criterion means."""
     criteria = list(edition.review_criteria.all())
     max_total = sum(c.max_score for c in criteria)
-    submissions = (Submission.objects.filter(edition=edition).select_related('track', 'submitter')
+    submissions = (Submission.objects.filter(edition=edition).select_related('edition', 'track', 'submitter')
                    .prefetch_related('authors', 'assignments__reviewer', 'assignments__review__scores'))
     if track:
         submissions = submissions.filter(track=track)

@@ -95,7 +95,7 @@ def submit(request):
                 _save_authors(submission, authors)
             send_template('received', submission)
             _login(request, submitter)
-            messages.success(request, f'Thank you! Your abstract was submitted as #{submission.number}. '
+            messages.success(request, f'Thank you! Your abstract was submitted as #{submission.submission_id}. '
                                       f'Keep your email and PIN: you need them to edit it.')
             return redirect('submissions:mine')
     else:
@@ -130,7 +130,7 @@ def mine(request):
     submitter = _current_submitter(request)
     if submitter is None:
         return redirect('submissions:access')
-    submissions = submitter.submissions.select_related('track').prefetch_related('authors')
+    submissions = submitter.submissions.select_related('edition', 'track').prefetch_related('authors')
     call = getattr(submitter.edition, 'submission_call', None)
     return render(request, 'submissions/mine.html', {
         'submitter': submitter, 'submissions': submissions, 'call': call,
@@ -151,7 +151,7 @@ def edit(request, number):
         if 'withdraw' in request.POST:
             submission.status = Submission.WITHDRAWN
             submission.save(update_fields=['status', 'updated_at'])
-            messages.success(request, f'Submission #{submission.number} has been withdrawn.')
+            messages.success(request, f'Submission #{submission.submission_id} has been withdrawn.')
             return redirect('submissions:mine')
         form = SubmissionForm(request.POST, instance=submission, edition=submitter.edition, call=call)
         formset = AuthorFormSet(request.POST, prefix='authors')
@@ -161,7 +161,7 @@ def edit(request, number):
             with transaction.atomic():
                 form.save()
                 _save_authors(submission, authors)
-            messages.success(request, f'Submission #{submission.number} was updated.')
+            messages.success(request, f'Submission #{submission.submission_id} was updated.')
             return redirect('submissions:mine')
     else:
         form = SubmissionForm(instance=submission, edition=submitter.edition, call=call)

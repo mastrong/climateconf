@@ -1,5 +1,5 @@
 {% extends "wagtailadmin/base.html" %}
-{% block titletag %}Review #{{ submission.number }}{% endblock %}
+{% block titletag %}Review #{{ submission.submission_id }}{% endblock %}
 {% block extra_css %}{{ block.super }}{% include "submissions/admin/_styles.html" %}{% endblock %}
 {% block content %}
   {% include "wagtailadmin/shared/header.html" with title=heading icon="tick" %}

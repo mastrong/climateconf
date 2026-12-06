@@ -1,7 +1,12 @@
 import random
 
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from modelcluster.fields import ParentalKey
 from modelcluster.models import ClusterableModel
 from wagtail.admin.panels import FieldPanel, InlinePanel, MultiFieldPanel
@@ -89,19 +94,111 @@ class Person(models.Model):
         return f'{self.name} ({self.edition.year})'
 
 
+REVIEWERS_GROUP = 'Reviewers'
+
+
 class ReviewCommitteeMember(models.Model):
+    """A review committee member for one edition: listed on the home page and, once they have an email, able to
+    log into the admin and be assigned abstracts. The login is created (or an existing account with the same email
+    reused) automatically on save; new reviewers set their password with the admin's "Forgot password?" link."""
     edition = models.ForeignKey(Edition, on_delete=models.CASCADE, related_name='reviewers')
     name = models.CharField(max_length=200)
-    institution = models.CharField(max_length=300, blank=True)
+    institution = models.CharField(max_length=300, blank=True,
+                                   help_text='Also used to skip abstracts from the same institution')
+    email = models.EmailField(blank=True, help_text='Needed to review: gives this person an admin login')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                             editable=False, related_name='committee_memberships')
+    show_on_homepage = models.BooleanField(default=True)
     sort_order = models.PositiveIntegerField(default=0)
 
-    panels = [FieldPanel('edition'), FieldPanel('name'), FieldPanel('institution'), FieldPanel('sort_order')]
+    panels = [FieldPanel('edition'), FieldPanel('name'), FieldPanel('institution'), FieldPanel('email'),
+              FieldPanel('show_on_homepage'), FieldPanel('sort_order')]
 
     class Meta:
         ordering = ['edition', 'sort_order', 'name']
+        constraints = [
+            models.UniqueConstraint(fields=['edition', 'user'], condition=models.Q(user__isnull=False),
+                                    name='unique_committee_login_per_edition'),
+        ]
 
     def __str__(self):
         return f'{self.name} ({self.edition.year})'
+
+    @property
+    def can_review(self):
+        return self.user_id is not None
+
+    def clean(self):
+        super().clean()
+        email = (self.email or '').strip().lower()
+        if email and self.edition_id:
+            clash = ReviewCommitteeMember.objects.filter(edition_id=self.edition_id, email=email).exclude(pk=self.pk)
+            if clash.exists():
+                raise ValidationError({'email': 'Another committee member for this edition has this email.'})
+        if email and self._email_changing(email):
+            matches = self._accounts_for(email)
+            if matches.exists() and not matches.filter(is_active=True).exists():
+                raise ValidationError({'email': 'This email belongs to a deactivated account. Reactivate it under '
+                                                'Settings → Users first, or use a different email.'})
+
+    def _stored(self):
+        if not self.pk:
+            return None
+        return ReviewCommitteeMember.objects.filter(pk=self.pk).values('email', 'user_id').first()
+
+    def _email_changing(self, email):
+        stored = self._stored()
+        return stored is None or stored['email'] != email
+
+    @staticmethod
+    def _accounts_for(email):
+        """Accounts this email refers to: by email, or by username (logins are created with username = email)."""
+        return get_user_model().objects.filter(models.Q(email__iexact=email) | models.Q(username__iexact=email))
+
+    def save(self, *args, **kwargs):
+        self.email = (self.email or '').strip().lower()
+        stored = self._stored()
+        if not self.email:
+            self.user = None
+        elif self.user_id is None or (stored and stored['email'] != self.email):
+            # Only (re)link when the committee email itself changed. A reviewer later editing their own account
+            # email must not move their assignments to a different account.
+            self.user = self._login_for_email()
+        super().save(*args, **kwargs)
+        old_user_id = stored['user_id'] if stored else None
+        if old_user_id and old_user_id != self.user_id:
+            revoke_reviewer_access_if_unused(old_user_id)
+
+    def _login_for_email(self):
+        """The account for this email (preferring an active one), or a new one with an unusable password; either
+        way added to the Reviewers group. A deactivated account is linked but stays deactivated (clean() warns)."""
+        User = get_user_model()
+        matches = self._accounts_for(self.email)
+        user = matches.filter(is_active=True).order_by('pk').first() or matches.order_by('pk').first()
+        if user is None:
+            first, _, last = self.name.strip().rpartition(' ')
+            user = User(username=self.email, email=self.email,
+                        first_name=(first or last)[:150], last_name=(last if first else '')[:150])
+            user.set_unusable_password()
+            user.save()
+        user.groups.add(Group.objects.get_or_create(name=REVIEWERS_GROUP)[0])
+        return user
+
+
+def revoke_reviewer_access_if_unused(user_id):
+    """Take the account out of the Reviewers group once no committee entry (in any edition) points at it.
+    Only the Reviewers group is removed: other groups, staff/superuser flags and the account itself are kept."""
+    if not ReviewCommitteeMember.objects.filter(user_id=user_id).exists():
+        group = Group.objects.filter(name=REVIEWERS_GROUP).first()
+        if group:
+            group.user_set.remove(user_id)
+
+
+@receiver(post_delete, sender=ReviewCommitteeMember)
+def _revoke_on_member_delete(sender, instance, **kwargs):
+    # A signal rather than delete() so bulk deletes and edition cascades are covered too.
+    if instance.user_id:
+        revoke_reviewer_access_if_unused(instance.user_id)
 
 
 # ---------------------------------------------------------------------------
@@ -404,7 +501,7 @@ class HomePage(EditionPage):
         ctx['keynotes'] = ed.people.filter(role=Person.KEYNOTE).select_related('photo') if ed else []
         # No hierarchy among committee members: shuffle on every render
         organisers = list(ed.people.filter(role=Person.ORGANISER).select_related('photo')) if ed else []
-        reviewers = list(ed.reviewers.all()) if ed else []
+        reviewers = list(ed.reviewers.filter(show_on_homepage=True)) if ed else []
         random.shuffle(organisers)
         random.shuffle(reviewers)
         ctx['organisers'] = organisers

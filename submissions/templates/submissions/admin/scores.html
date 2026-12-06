@@ -48,7 +48,7 @@
       <tbody>
       {% for row in rows %}
         <tr>
-          <td>{{ row.submission.number }}</td>
+          <td>{{ row.submission.submission_id }}</td>
           <td><a href="{% url 'submissions_submission_reviews' row.submission.pk %}">{{ row.submission.title }}</a></td>
           <td>{{ row.submission.track.name|default:"" }}</td>
           <td><span class="rv-pill">{{ row.submission.get_status_display }}</span></td>

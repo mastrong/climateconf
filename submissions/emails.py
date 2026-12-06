@@ -10,23 +10,23 @@ from .models import EmailLog, EmailTemplate
 
 DEFAULT_TEMPLATES = {
     EmailTemplate.RECEIVED: (
-        'We received your abstract (#{{ number }})',
+        'We received your abstract (#{{ submission_id }})',
         'Dear {{ author_names }},\n\n'
-        'Thank you for submitting "{{ title }}" to {{ edition }}. Your submission number is {{ number }}.\n\n'
+        'Thank you for submitting "{{ title }}" to {{ edition }}. Your submission ID is {{ submission_id }}.\n\n'
         'You can edit or withdraw it until the deadline by logging in with your email address and PIN.\n\n'
         'Questions? Write to {{ contact_email }}.\n'),
     EmailTemplate.ACCEPTED: (
-        'Your abstract has been accepted (#{{ number }})',
+        'Your abstract has been accepted (#{{ submission_id }})',
         'Dear {{ author_names }},\n\n'
         'We are pleased to tell you that "{{ title }}" has been accepted for {{ edition }}.\n\n'
         '{{ comments }}\n\nQuestions? Write to {{ contact_email }}.\n'),
     EmailTemplate.REJECTED: (
-        'Your abstract submission (#{{ number }})',
+        'Your abstract submission (#{{ submission_id }})',
         'Dear {{ author_names }},\n\n'
         'Thank you for submitting "{{ title }}" to {{ edition }}. Unfortunately we are unable to include it '
         'in this year\'s programme.\n\n{{ comments }}\n\nQuestions? Write to {{ contact_email }}.\n'),
     EmailTemplate.WAITLISTED: (
-        'Your abstract is on the waiting list (#{{ number }})',
+        'Your abstract is on the waiting list (#{{ submission_id }})',
         'Dear {{ author_names }},\n\n'
         '"{{ title }}" has been placed on the waiting list for {{ edition }}. We will be in touch if a place '
         'opens up.\n\n{{ comments }}\n\nQuestions? Write to {{ contact_email }}.\n'),
@@ -35,11 +35,13 @@ DEFAULT_TEMPLATES = {
         'Dear {{ reviewer_name }},\n\n'
         'Thank you for reviewing for {{ edition }}. You have been assigned {{ count }} abstract(s):\n\n'
         '{{ assignments }}\n\n'
-        'Please log in to read them and submit your reviews:\n{{ review_url }}\n\n'
+        'Please log in to read them and submit your reviews:\n{{ review_url }}\n'
+        'First time? Choose "Forgot password?" on the login page and enter this email address to set '
+        'your password.\n\n'
         'Questions? Write to {{ contact_email }}.\n'),
     EmailTemplate.REMINDER: (
         'Reminder: {{ edition }}',
-        'Hello,\n\nThis is a reminder about "{{ title }}" (#{{ number }}).\n\n{{ comments }}\n'),
+        'Hello,\n\nThis is a reminder about "{{ title }}" (#{{ submission_id }}).\n\n{{ comments }}\n'),
 }
 
 
@@ -63,7 +65,8 @@ def build_context(submission, comments=''):
     authors = [a.name for a in submission.authors.all()]
     return {
         'title': submission.title,
-        'number': str(submission.number),
+        'number': submission.submission_id,  # kept so templates saved before submission_id existed still work
+        'submission_id': submission.submission_id,
         'author_names': ', '.join(authors) or submission.submitter.email,
         'track': submission.track.name if submission.track_id else '',
         'edition': str(submission.edition),
@@ -107,14 +110,14 @@ def send_template(slug, submission, comments='', recipient=None):
 
 
 def build_reviewer_context(edition, reviewer, assignments):
-    """Plain strings for the reviewer digest: {{ reviewer_name }}, {{ count }}, {{ assignments }} (one line
-    per abstract), {{ review_url }}, {{ edition }}, {{ contact_email }}."""
+    """`reviewer` is a ReviewCommitteeMember. Plain strings for the reviewer digest: {{ reviewer_name }},
+    {{ count }}, {{ assignments }} (one line per abstract), {{ review_url }}, {{ edition }}, {{ contact_email }}."""
     ordered = sorted(assignments, key=lambda a: a.submission.number)
-    lines = [f'  #{a.submission.number}  {a.submission.title}'
+    lines = [f'  #{a.submission.submission_id}  {a.submission.title}'
              + (f'  ({a.submission.track.name})' if a.submission.track_id else '') for a in ordered]
     base = getattr(settings, 'WAGTAILADMIN_BASE_URL', '').rstrip('/')
     return {
-        'reviewer_name': reviewer.get_full_name() or reviewer.get_username(),
+        'reviewer_name': reviewer.name,
         'count': str(len(ordered)),
         'assignments': '\n'.join(lines),
         'review_url': base + reverse('submissions_my_reviews'),

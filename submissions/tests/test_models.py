@@ -9,7 +9,8 @@ from django.utils import timezone
 from conference.models import Edition
 from submissions.emails import create_default_templates, send_template
 from submissions.models import (
-    EmailLog, EmailTemplate, MAX_PIN_FAILURES, Submission, SubmissionAuthor, SubmissionCall, Submitter, Track)
+    EmailLog, EmailTemplate, MAX_PIN_FAILURES, SUBMISSION_ID_OFFSET, Submission, SubmissionAuthor, SubmissionCall,
+    SubmissionNumberSequence, Submitter, Track, damm_digit)
 
 
 class Base(TestCase):
@@ -69,6 +70,52 @@ class SubmissionTests(Base):
         a, b = self.make_submission(), self.make_submission()
         c = Submission.objects.create(edition=other, submitter=other_sub, title='t', abstract='x')
         self.assertEqual((a.number, b.number, c.number), (1, 2, 1))
+        # Check digits: damm('1001') == 9, damm('1002') == 4.
+        self.assertEqual((a.submission_id, b.submission_id, c.submission_id),
+                         ('10019-2027', '10024-2027', '10019-2028'))
+        self.assertEqual(Submission(edition=self.edition).submission_id, '')
+
+    def test_damm_known_vector(self):
+        self.assertEqual(damm_digit('572'), 4)
+        self.assertEqual(damm_digit('5724'), 0)
+
+    def test_numbers_never_reused_after_delete(self):
+        subs = [self.make_submission() for _ in range(3)]
+        subs[-1].delete()
+        self.assertEqual(self.make_submission().number, 4)
+
+    def test_sequence_seeds_from_existing_submissions(self):
+        self.make_submission(), self.make_submission()
+        SubmissionNumberSequence.objects.filter(edition=self.edition).delete()
+        self.assertEqual(self.make_submission().number, 3)
+
+    def test_sequence_skips_explicitly_numbered_submissions(self):
+        self.make_submission()  # counter now exists at 1
+        self.make_submission(number=2)  # e.g. an import, bypasses the counter
+        self.assertEqual(self.make_submission().number, 3)
+
+    def test_from_submission_id_round_trip_and_tolerant_input(self):
+        sub = self.make_submission()
+        first, year = sub.submission_id.split('-')
+        for text in (sub.submission_id, f'#{sub.submission_id}', f'{first} {year}', f'{first}/{year}',
+                     f'  {first} - {year}  ', f'# {first}.{year}'):
+            self.assertEqual(Submission.from_submission_id(text), sub, text)
+        for text in ('', None, 'abc', first, f'{first}-2028', f'{first}-27', '10003-2027',
+                     f'{SUBMISSION_ID_OFFSET + 99}{damm_digit(str(SUBMISSION_ID_OFFSET + 99))}-2027'):
+            self.assertIsNone(Submission.from_submission_id(text), text)
+
+    def test_from_submission_id_rejects_typos(self):
+        subs = [self.make_submission() for _ in range(40)]
+        valid = {s.submission_id.split('-')[0] for s in subs}
+        first = subs[-1].submission_id.split('-')[0]
+        typos = set()
+        for i, ch in enumerate(first):
+            typos |= {first[:i] + d + first[i + 1:] for d in '0123456789' if d != ch}
+            if i + 1 < len(first) and first[i] != first[i + 1]:
+                typos.add(first[:i] + first[i + 1] + first[i] + first[i + 2:])
+        for typo in typos - valid:
+            self.assertIsNone(Submission.from_submission_id(f'{typo}-2027'), typo)
+        self.assertFalse(typos & valid)  # no typo of one ID is another real ID
 
     def test_word_limit_from_call(self):
         SubmissionCall.objects.create(edition=self.edition, abstract_max_words=3)

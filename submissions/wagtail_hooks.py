@@ -1,17 +1,33 @@
 """Admin menus for abstract management, using the same snippet pattern as conference/wagtail_hooks.py."""
 import django_filters
+from django.contrib import messages
+from django.db.models import Count, Q
+from django.shortcuts import redirect
 from django.urls import path, reverse
 from wagtail import hooks
 from wagtail.admin.filters import WagtailFilterSet
 from wagtail.admin.menu import MenuItem
+from wagtail.admin.ui.tables import Column
 from wagtail.snippets.models import register_snippet
 from wagtail.snippets.views.snippets import SnippetViewSet, SnippetViewSetGroup
 
 from conference.models import Edition
 
 from . import views_review
-from .models import (REVIEWERS_GROUP, EmailTemplate, ReviewCriterion, ReviewerProfile, Submission,
+from .models import (REVIEWERS_GROUP, EmailTemplate, ReviewAssignment, ReviewCriterion, ReviewScore, Submission,
                      SubmissionCall, Track)
+
+
+@hooks.register('before_delete_snippet')
+def block_deleting_criteria_with_scores(request, instances):
+    """ReviewScore.criterion is RESTRICT, which Wagtail doesn't guard itself: explain instead of erroring."""
+    if not instances or not isinstance(instances[0], ReviewCriterion):
+        return None
+    used = [c for c in instances if ReviewScore.objects.filter(criterion=c).exists()]
+    if not used:
+        return None
+    messages.error(request, 'Not deleted: reviewers have already scored ' + ', '.join(c.name for c in used) + '.')
+    return redirect(reverse('wagtailsnippets_submissions_reviewcriterion:list'))
 
 
 class EditionFilterSet(WagtailFilterSet):
@@ -29,16 +45,33 @@ class SubmissionFilterSet(WagtailFilterSet):
         fields = ['edition', 'track', 'status', 'presentation_type']
 
 
+def _review_progress(submission):
+    return f'{submission.reviews_completed} / {submission.reviews_assigned}'
+
+
 class SubmissionViewSet(SnippetViewSet):
     model = Submission
     icon = 'doc-full'
-    list_display = ['number', 'title', 'track', 'presentation_type', 'status', 'submitter', 'created_at']
-    list_export = ['number', 'title', 'track', 'presentation_type', 'status', 'submitter', 'keywords', 'created_at']
+    list_display = ['submission_id', 'title', 'track', 'presentation_type', 'status',
+                    Column('reviews', label='Reviews (done / assigned)', accessor=_review_progress,
+                           sort_key='reviews_completed'),
+                    'submitter', 'created_at']
+    list_export = ['submission_id', 'title', 'track', 'presentation_type', 'status', 'submitter', 'keywords', 'created_at']
     filterset_class = SubmissionFilterSet
     search_fields = ['title', 'abstract', 'keywords', 'authors__name', 'authors__affiliation', 'submitter__email']
     list_per_page = 50
     inspect_view_enabled = True
     menu_label = 'Submissions'
+
+    def get_queryset(self, request):
+        # Declined assignments don't count, matching the Scores and Assign pages. distinct=True because
+        # searching joins authors, which would otherwise multiply the counts.
+        active = ~Q(assignments__state=ReviewAssignment.DECLINED)
+        # Submitter and Track __str__ both include their edition's year, hence the nested select_related.
+        return Submission.objects.select_related('edition', 'track__edition', 'submitter__edition').annotate(
+            reviews_assigned=Count('assignments', filter=active, distinct=True),
+            reviews_completed=Count('assignments', filter=Q(assignments__state=ReviewAssignment.COMPLETED),
+                                    distinct=True))
 
 
 class CallViewSet(SnippetViewSet):
@@ -71,17 +104,8 @@ class EmailTemplateViewSet(SnippetViewSet):
     menu_label = 'Email templates'
 
 
-class ReviewerProfileViewSet(SnippetViewSet):
-    model = ReviewerProfile
-    icon = 'user'
-    list_display = ['user', 'affiliation', 'committee_member']
-    search_fields = ['user__username', 'user__first_name', 'user__last_name', 'affiliation']
-    menu_label = 'Reviewer profiles'
-
-
 class AbstractsGroup(SnippetViewSetGroup):
-    items = (SubmissionViewSet, CallViewSet, TrackViewSet, CriterionViewSet, EmailTemplateViewSet,
-             ReviewerProfileViewSet)
+    items = (SubmissionViewSet, CallViewSet, TrackViewSet, CriterionViewSet, EmailTemplateViewSet)
     menu_label = 'Abstracts'
     menu_icon = 'doc-full'
     menu_order = 205
@@ -109,7 +133,7 @@ class ReviewerMenuItem(MenuItem):
     """Shown to people who have reviews to do, or who are in the Reviewers group."""
     def is_shown(self, request):
         user = request.user
-        return user.review_assignments.exists() or user.groups.filter(name=REVIEWERS_GROUP).exists()
+        return (user.committee_memberships.exists() or user.groups.filter(name=REVIEWERS_GROUP).exists())
 
 
 class PermissionMenuItem(MenuItem):

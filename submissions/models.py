@@ -1,6 +1,6 @@
+import re
 from datetime import timedelta
 
-from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
@@ -11,9 +11,36 @@ from modelcluster.models import ClusterableModel
 from wagtail.admin.panels import FieldPanel, InlinePanel, MultiFieldPanel
 from wagtail.models import Orderable
 
-from conference.models import STREAMS, Edition, ReviewCommitteeMember, Session
+from conference.models import REVIEWERS_GROUP, STREAMS, Edition, ReviewCommitteeMember, Session  # noqa: F401
 
 PRESENTATION_TYPES = [(t, t) for t in ['Talk', 'Paper', 'Workshop', 'Round table']]
+
+# Public submission IDs are '<offset + number><check digit>-<year>', e.g. 10013-2027. Authors type them into an
+# external registration site, so the Damm check digit lets us reject typos when matching instead of mis-linking.
+SUBMISSION_ID_OFFSET = 1000
+SUBMISSION_ID_RE = re.compile(r'^#?\s*(\d+)\s*[-\s/_.]\s*(\d{4})\s*$')
+
+_DAMM = (
+    (0, 3, 1, 7, 5, 9, 8, 6, 4, 2),
+    (7, 0, 9, 2, 1, 5, 4, 8, 6, 3),
+    (4, 2, 0, 6, 8, 7, 1, 3, 5, 9),
+    (1, 7, 5, 0, 9, 8, 3, 4, 2, 6),
+    (6, 1, 2, 3, 0, 4, 5, 9, 7, 8),
+    (3, 6, 7, 4, 2, 0, 9, 5, 8, 1),
+    (5, 8, 6, 9, 7, 2, 0, 1, 3, 4),
+    (8, 9, 4, 5, 3, 6, 2, 0, 1, 7),
+    (9, 4, 3, 8, 6, 1, 7, 2, 0, 5),
+    (2, 5, 8, 1, 4, 3, 6, 7, 9, 0),
+)
+
+
+def damm_digit(digits):
+    """Damm check digit for a string of digits. Appending it makes damm_digit(whole) == 0; it catches every
+    single-digit error and every swap of two adjacent digits."""
+    interim = 0
+    for ch in digits:
+        interim = _DAMM[interim][int(ch)]
+    return interim
 
 MAX_PIN_FAILURES = 5
 LOCKOUT_MINUTES = 15
@@ -140,7 +167,9 @@ class Submission(ClusterableModel):
     ]
 
     edition = models.ForeignKey(Edition, on_delete=models.CASCADE, related_name='submissions')
-    submitter = models.ForeignKey(Submitter, on_delete=models.PROTECT, related_name='submissions')
+    # RESTRICT (here and on ReviewScore.criterion): can't delete these on their own while in use, but deleting a
+    # whole edition cascades through them.
+    submitter = models.ForeignKey(Submitter, on_delete=models.RESTRICT, related_name='submissions')
     number = models.PositiveIntegerField(null=True, editable=False, help_text='Sequential within the edition')
     track = models.ForeignKey(Track, null=True, blank=True, on_delete=models.SET_NULL, related_name='submissions')
     presentation_type = models.CharField(max_length=20, choices=PRESENTATION_TYPES, default='Talk')
@@ -165,7 +194,31 @@ class Submission(ClusterableModel):
         constraints = [models.UniqueConstraint(fields=['edition', 'number'], name='unique_submission_number')]
 
     def __str__(self):
-        return f'#{self.number} {self.title[:60]}'
+        return f'#{self.submission_id} {self.title[:60]}'
+
+    @property
+    def submission_id(self):
+        """Public ID shown to authors and organisers, e.g. 10013-2027. Empty until the submission is saved."""
+        if self.number is None or not self.edition_id:
+            return ''
+        base = str(SUBMISSION_ID_OFFSET + self.number)
+        return f'{base}{damm_digit(base)}-{self.edition.year}'
+
+    @classmethod
+    def from_submission_id(cls, text):
+        """The submission for an ID as typed by a person (tolerates '#', spaces, '/', '_' or '.' as separator),
+        or None if it is malformed, fails the check digit, or doesn't exist."""
+        match = SUBMISSION_ID_RE.match(str(text or ''))
+        if not match:
+            return None
+        first, year = match.groups()
+        if len(first) < 2 or damm_digit(first) != 0:
+            return None
+        number = int(first[:-1]) - SUBMISSION_ID_OFFSET
+        if number < 1:
+            return None
+        return (cls.objects.select_related('edition', 'submitter')
+                .filter(edition__year=int(year), number=number).first())
 
     @property
     def word_count(self):
@@ -185,11 +238,32 @@ class Submission(ClusterableModel):
     def save(self, *args, **kwargs):
         if self.number is None:
             with transaction.atomic():
-                last = Submission.objects.filter(edition_id=self.edition_id).aggregate(m=Max('number'))['m'] or 0
-                self.number = last + 1
+                self.number = SubmissionNumberSequence.next_number(self.edition_id)
                 super().save(*args, **kwargs)
         else:
             super().save(*args, **kwargs)
+
+
+class SubmissionNumberSequence(models.Model):
+    """Per-edition counter for Submission.number. It only goes up, so a deleted submission's number (and
+    public ID, which authors may already have used elsewhere) is never handed out again."""
+    edition = models.OneToOneField(Edition, on_delete=models.CASCADE, related_name='+')
+    last_number = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return f'{self.edition}: {self.last_number}'
+
+    @classmethod
+    def next_number(cls, edition_id):
+        """Reserve the next number. Call inside a transaction so a failed save rolls the counter back.
+
+        Always lands above both the counter and the highest existing number, so submissions that predate the
+        counter or were saved with an explicit number (imports, fixtures) can't cause a collision."""
+        seq, _ = cls.objects.select_for_update().get_or_create(edition_id=edition_id)
+        existing = Submission.objects.filter(edition_id=edition_id).aggregate(m=Max('number'))['m'] or 0
+        seq.last_number = max(seq.last_number, existing) + 1
+        seq.save(update_fields=['last_number'])
+        return seq.last_number
 
 
 class SubmissionAuthor(Orderable):
@@ -233,32 +307,16 @@ class ReviewCriterion(models.Model):
         return f'{self.name} ({self.edition.year})'
 
 
-REVIEWERS_GROUP = 'Reviewers'
-
-
-class ReviewerProfile(models.Model):
-    """Extra reviewer details. Reviewers are ordinary admin users in the 'Reviewers' group; the affiliation
-    drives the conflict-of-interest check when assigning (same institution as an author)."""
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='reviewer_profile')
-    affiliation = models.CharField(max_length=300, blank=True)
-    committee_member = models.ForeignKey(ReviewCommitteeMember, null=True, blank=True, on_delete=models.SET_NULL,
-                                         related_name='+')
-
-    panels = [FieldPanel('user'), FieldPanel('affiliation'), FieldPanel('committee_member')]
-
-    def __str__(self):
-        return str(self.user)
-
-
 class ReviewAssignment(models.Model):
     ASSIGNED, IN_PROGRESS, COMPLETED, DECLINED = 'assigned', 'in_progress', 'completed', 'declined'
     STATES = [(ASSIGNED, 'Assigned'), (IN_PROGRESS, 'In progress'), (COMPLETED, 'Completed'),
               (DECLINED, 'Declined')]
 
     submission = models.ForeignKey(Submission, on_delete=models.CASCADE, related_name='assignments')
-    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='review_assignments')
-    committee_member = models.ForeignKey(ReviewCommitteeMember, null=True, blank=True, on_delete=models.SET_NULL,
-                                         related_name='+')
+    # RESTRICT, not PROTECT: a member with assignments can't be deleted on its own, but deleting the whole edition
+    # still works (the assignments go too, via Submission).
+    reviewer = models.ForeignKey(ReviewCommitteeMember, on_delete=models.RESTRICT, related_name='assignments',
+                                 help_text='A review committee member of the same edition')
     state = models.CharField(max_length=20, choices=STATES, default=ASSIGNED)
     conflict_of_interest = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -269,6 +327,11 @@ class ReviewAssignment(models.Model):
 
     def __str__(self):
         return f'{self.reviewer} -> {self.submission}'
+
+    def clean(self):
+        super().clean()
+        if self.reviewer_id and self.submission_id and self.reviewer.edition_id != self.submission.edition_id:
+            raise ValidationError({'reviewer': "Reviewer is on a different edition's committee."})
 
 
 class Review(models.Model):
@@ -291,7 +354,7 @@ class Review(models.Model):
 
 class ReviewScore(models.Model):
     review = models.ForeignKey(Review, on_delete=models.CASCADE, related_name='scores')
-    criterion = models.ForeignKey(ReviewCriterion, on_delete=models.PROTECT, related_name='+')
+    criterion = models.ForeignKey(ReviewCriterion, on_delete=models.RESTRICT, related_name='+')
     value = models.PositiveSmallIntegerField()
 
     class Meta:
@@ -319,7 +382,7 @@ class EmailTemplate(models.Model):
     slug = models.CharField(max_length=30, choices=SLUGS)
     subject = models.CharField(max_length=200)
     body = models.TextField(help_text=(
-        'Plain text. For emails about a submission: {{ title }}, {{ number }}, {{ author_names }}, {{ track }}, '
+        'Plain text. For emails about a submission: {{ title }}, {{ submission_id }}, {{ author_names }}, {{ track }}, '
         '{{ edition }}, {{ contact_email }}, {{ comments }}. For the reviewer digest: {{ reviewer_name }}, '
         '{{ count }}, {{ assignments }}, {{ review_url }}, {{ edition }}, {{ contact_email }}.'))
 

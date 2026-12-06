@@ -65,7 +65,8 @@ def _notify_reviewers(request, edition, assignments):
 
 def my_reviews(request):
     assignments = list(
-        request.user.review_assignments.select_related('submission__track', 'submission__edition')
+        ReviewAssignment.objects.filter(reviewer__user=request.user)
+        .select_related('submission__track', 'submission__edition')
         .prefetch_related('review').order_by('submission__edition__year', 'submission__number'))
     todo = [a for a in assignments if a.state in (ReviewAssignment.ASSIGNED, ReviewAssignment.IN_PROGRESS)]
     return render(request, 'submissions/admin/my_reviews.html', {
@@ -77,7 +78,7 @@ def review(request, pk):
     """A reviewer's own assignment only (anyone else gets a 404, not even an existence hint)."""
     assignment = get_object_or_404(
         ReviewAssignment.objects.select_related('submission__track', 'submission__edition', 'submission__submitter')
-        .prefetch_related('submission__authors'), pk=pk, reviewer=request.user)
+        .prefetch_related('submission__authors'), pk=pk, reviewer__user=request.user)
     submission = assignment.submission
     existing = Review.objects.filter(assignment=assignment).prefetch_related('scores').first()
     criteria = list(submission.edition.review_criteria.all())
@@ -89,7 +90,7 @@ def review(request, pk):
                 assignment.state = ReviewAssignment.DECLINED
                 assignment.conflict_of_interest = True
                 assignment.save(update_fields=['state', 'conflict_of_interest'])
-                messages.success(request, f'You declined #{submission.number}. The organisers will reassign it.')
+                messages.success(request, f'You declined #{submission.submission_id}. The organisers will reassign it.')
                 return redirect('submissions_my_reviews')
             messages.error(request, 'You have already submitted a review for this abstract.')
             return redirect(request.path)
@@ -104,7 +105,7 @@ def review(request, pk):
                     ReviewScore.objects.update_or_create(review=obj, criterion=criterion, defaults={'value': value})
                 assignment.state = ReviewAssignment.COMPLETED
                 assignment.save(update_fields=['state'])
-            messages.success(request, f'Review of #{submission.number} saved.')
+            messages.success(request, f'Review of #{submission.submission_id} saved.')
             return redirect('submissions_my_reviews')
     else:
         initial = {}
@@ -118,7 +119,7 @@ def review(request, pk):
             f.disabled = True
     return render(request, 'submissions/admin/review_form.html', {
         'assignment': assignment, 'submission': submission, 'form': form, 'editable': editable,
-        'heading': f'Review of #{submission.number}',
+        'heading': f'Review of #{submission.submission_id}',
         'has_review': existing is not None})
 
 
@@ -136,10 +137,10 @@ def assign(request):
     status = request.GET.get('status') or None
     under = request.GET.get('under')
     base = (Submission.objects.filter(edition=edition).exclude(status=Submission.WITHDRAWN)
-            .select_related('track', 'submitter').prefetch_related('authors', 'assignments__reviewer'))
+            .select_related('edition', 'track', 'submitter').prefetch_related('authors', 'assignments__reviewer'))
 
     if request.method == 'POST':
-        form = AssignForm(request.POST)
+        form = AssignForm(request.POST, edition=edition)
         ids = request.POST.getlist('submissions')
         if not ids:
             messages.error(request, 'Select at least one abstract.')
@@ -157,7 +158,7 @@ def assign(request):
                                           + ', '.join(f'#{n}' for n in result.short))
             return redirect(request.get_full_path())
     else:
-        form = AssignForm()
+        form = AssignForm(edition=edition)
 
     submissions = base
     if track:
@@ -167,11 +168,16 @@ def assign(request):
     rows = []
     for sub in submissions:
         active = [a for a in sub.assignments.all() if a.state != ReviewAssignment.DECLINED]
-        rows.append({'submission': sub, 'reviewers': [a.reviewer for a in active], 'count': len(active)})
+        rows.append({'submission': sub, 'count': len(active),
+                     'completed': sum(a.state == ReviewAssignment.COMPLETED for a in active),
+                     'reviewers': [{'member': a.reviewer, 'done': a.state == ReviewAssignment.COMPLETED}
+                                   for a in active]})
     if under and under.isdigit():
         rows = [r for r in rows if r['count'] < int(under)]
     return render(request, 'submissions/admin/assign.html', {
         'edition': edition, 'editions': editions, 'form': form, 'rows': rows,
+        # Same rule as AssignForm's reviewer list: needs a linked, active account.
+        'members_without_email': edition.reviewers.exclude(user__isnull=False, user__is_active=True).count(),
         'tracks': Track.objects.filter(edition=edition), 'statuses': Submission.STATUSES,
         'filters': {'track': track or '', 'status': status or '', 'under': under or ''}})
 

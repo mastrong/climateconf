@@ -6,9 +6,10 @@ from django.core import mail
 from django.test import override_settings
 from django.urls import reverse
 
+from conference.models import ReviewCommitteeMember
 from submissions.emails import create_default_templates
 from submissions.models import (
-    REVIEWERS_GROUP, EmailLog, Review, ReviewAssignment, ReviewCriterion, ReviewerProfile, ReviewScore, Submission,
+    REVIEWERS_GROUP, EmailLog, Review, ReviewAssignment, ReviewCriterion, ReviewScore, Submission,
     SubmissionAuthor, Submitter, Track)
 from submissions.reviewing import assign_reviewers, conflict_reason, score_rows
 from submissions.tests.test_views import STORAGES
@@ -26,12 +27,10 @@ class ReviewBase(Base):
                     for i, n in enumerate(['Relevance', 'Quality', 'Clarity'])]
         cls.group = Group.objects.get(name=REVIEWERS_GROUP)
 
-    def make_reviewer(self, username, email='', affiliation=''):
-        user = User.objects.create_user(username, email or f'{username}@rev.org', 'pw')
-        user.groups.add(self.group)
-        if affiliation:
-            ReviewerProfile.objects.create(user=user, affiliation=affiliation)
-        return user
+    def make_reviewer(self, name, email='', affiliation=''):
+        """A committee member with an email, which gives them a login in the Reviewers group."""
+        return ReviewCommitteeMember.objects.create(
+            edition=self.edition, name=name, email=email or f'{name}@rev.org', institution=affiliation)
 
     def make_submission(self, authors=(('Ann', 'ann@example.com', 'Uni A'),), **kw):
         sub = super().make_submission(track=self.track, **kw)
@@ -51,6 +50,26 @@ class GroupTests(ReviewBase):
         self.assertFalse({c for c in codenames if not c.startswith('choose_')} - {'access_admin'})
 
 
+@override_settings(STORAGES=STORAGES)
+class OrganisersGroupTests(ReviewBase):
+    def test_organisers_run_abstracts_and_reviewing_but_not_pages_or_users(self):
+        organiser = User.objects.create_user('org', 'org@example.com', 'pw')
+        organiser.groups.add(Group.objects.get(name='Organisers'))
+        self.client.force_login(organiser)
+        sub = self.make_submission()
+        allowed = [reverse('submissions_assign'), reverse('submissions_scores'),
+                   reverse('submissions_submission_reviews', args=[sub.pk]),
+                   '/admin/snippets/submissions/submission/', '/admin/snippets/submissions/submissioncall/',
+                   '/admin/snippets/submissions/emailtemplate/', '/admin/snippets/conference/reviewcommitteemember/']
+        for url in allowed:
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+        home = reverse('wagtailadmin_home')
+        for url in ['/admin/pages/', '/admin/users/', '/admin/groups/', '/admin/images/',
+                    reverse('wagtailsnippets_submissions_submission:delete', args=[sub.pk])]:
+            self.assertRedirects(self.client.get(url), home, msg_prefix=url, fetch_redirect_response=False)
+        self.assertFalse(organiser.has_perm('submissions.delete_submission'))
+
+
 class ConflictTests(ReviewBase):
     def test_conflicts(self):
         sub = self.make_submission(authors=(('Ann', 'ann@example.com', 'Uni A'), ('Bo', '', 'Uni B')))
@@ -64,7 +83,7 @@ class ConflictTests(ReviewBase):
         self.assertIn('Cy', conflict_reason(self.make_reviewer('r1', email='cy@x.org'), self.all_subs()[0]))
 
     def test_blank_values_never_conflict(self):
-        reviewer = User.objects.create_user('blank', '', 'pw')
+        reviewer = ReviewCommitteeMember.objects.create(edition=self.edition, name='Blank')
         self.make_submission(authors=(('Ann', '', ''),))
         self.assertEqual(conflict_reason(reviewer, self.all_subs()[0]), '')
 
@@ -100,7 +119,7 @@ class AssignTests(ReviewBase):
         result = assign_reviewers(self.all_subs(), [conflicted], per_submission=1)
         self.assertEqual(result.assignments, [])
         self.assertEqual(result.conflicts, 4)
-        self.assertEqual(sorted(result.short), [1, 2, 3, 4])
+        self.assertEqual(sorted(result.short), sorted(s.submission_id for s in self.all_subs()))
 
     def test_declined_reviewer_is_not_reassigned(self):
         assign_reviewers(self.all_subs()[:1], self.revs[:1])
@@ -121,7 +140,7 @@ class ReviewerViewTests(ReviewBase):
         self.other = self.make_reviewer('other')
         assign_reviewers(self.all_subs(), [self.rev, self.other])
         self.assignment = ReviewAssignment.objects.get(reviewer=self.rev)
-        self.client.force_login(self.rev)
+        self.client.force_login(self.rev.user)
         self.url = reverse('submissions_review', args=[self.assignment.pk])
 
     def post_review(self, **over):
@@ -212,6 +231,89 @@ class OrganiserViewTests(ReviewBase):
         self.assertContains(self.client.get(url, {'status': 'accepted'}), 'No abstracts match')
         self.assertContains(self.client.get(url, {'track': self.track.pk, 'under': 1}), 'T1')
 
+    def _progress_fixture(self):
+        """subs[0]: r0 completed, r1 assigned, r2 declined (ignored). Two authors so author joins would
+        double-count without distinct."""
+        sub = self.make_submission(title='Progress', authors=(('Ann', 'ann@example.com', 'Uni A'),
+                                                              ('Annie', 'annie@example.com', 'Uni B')))
+        r2 = self.make_reviewer('r2')
+        ReviewAssignment.objects.create(submission=sub, reviewer=self.revs[0], state=ReviewAssignment.COMPLETED)
+        ReviewAssignment.objects.create(submission=sub, reviewer=self.revs[1])
+        ReviewAssignment.objects.create(submission=sub, reviewer=r2, state=ReviewAssignment.DECLINED)
+        return sub
+
+    def test_assign_page_marks_completed_reviewers(self):
+        self._progress_fixture()
+        resp = self.client.get(reverse('submissions_assign'))
+        self.assertContains(resp, '2 <span class="rv-muted">· 1 done</span>', html=False)
+        self.assertContains(resp, 'r0 <span title="Review completed"')
+        self.assertNotContains(resp, 'r1 <span title="Review completed"')
+        self.assertNotContains(resp, ', r2')  # declined reviewer left out of the column (still in the chooser)
+
+    def test_submission_list_shows_review_progress(self):
+        self._progress_fixture()
+        url = reverse('wagtailsnippets_submissions_submission:list')
+        resp = self.client.get(url)
+        self.assertContains(resp, 'Reviews (done / assigned)')
+        self.assertContains(resp, '1 / 2')
+        self.assertContains(self.client.get(url, {'q': 'Ann'}), '1 / 2')  # search joins authors
+        self.assertEqual(self.client.get(url, {'ordering': '-reviews'}).status_code, 200)
+
+    def test_edition_with_assignments_can_be_deleted(self):
+        assignment = ReviewAssignment.objects.create(submission=self.subs[0], reviewer=self.revs[0])
+        review = Review.objects.create(assignment=assignment, recommendation=Review.ACCEPT)
+        ReviewScore.objects.create(review=review, criterion=self.crit[0], value=3)
+        self.edition.delete()
+        self.assertFalse(ReviewAssignment.objects.filter(pk=assignment.pk).exists())
+        self.assertFalse(ReviewCommitteeMember.objects.filter(pk=self.revs[0].pk).exists())
+
+    def test_member_with_assignments_cannot_be_deleted_from_admin(self):
+        ReviewAssignment.objects.create(submission=self.subs[0], reviewer=self.revs[0])
+        url = reverse('wagtailsnippets_conference_reviewcommitteemember:delete', args=[self.revs[0].pk])
+        resp = self.client.post(url, follow=True)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'has review assignments')
+        self.assertTrue(ReviewCommitteeMember.objects.filter(pk=self.revs[0].pk).exists())
+        # A member without assignments still deletes normally.
+        self.client.post(reverse('wagtailsnippets_conference_reviewcommitteemember:delete', args=[self.revs[1].pk]))
+        self.assertFalse(ReviewCommitteeMember.objects.filter(pk=self.revs[1].pk).exists())
+
+    def test_scored_criterion_cannot_be_deleted_from_admin(self):
+        assignment = ReviewAssignment.objects.create(submission=self.subs[0], reviewer=self.revs[0])
+        review = Review.objects.create(assignment=assignment, recommendation=Review.ACCEPT)
+        ReviewScore.objects.create(review=review, criterion=self.crit[0], value=3)
+        url = reverse('wagtailsnippets_submissions_reviewcriterion:delete', args=[self.crit[0].pk])
+        self.assertContains(self.client.post(url, follow=True), 'reviewers have already scored')
+        self.assertTrue(ReviewCriterion.objects.filter(pk=self.crit[0].pk).exists())
+
+    def test_assign_page_counts_members_with_deactivated_accounts(self):
+        user = self.revs[0].user
+        user.is_active = False
+        user.save()
+        ReviewCommitteeMember.objects.create(edition=self.edition, name='No email')
+        resp = self.client.get(reverse('submissions_assign'))
+        self.assertContains(resp, '2 committee members for this edition have no email yet or a deactivated account')
+
+    def test_list_pages_query_count_does_not_grow_per_submission(self):
+        """submission_id reads edition.year; the pages must load edition up front, not once per row."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        urls = [reverse('submissions_assign'), reverse('submissions_scores'),
+                reverse('wagtailsnippets_submissions_submission:list')]
+
+        def counts():
+            result = []
+            for url in urls:
+                with CaptureQueriesContext(connection) as ctx:
+                    self.assertEqual(self.client.get(url).status_code, 200)
+                result.append(len(ctx))
+            return result
+
+        before = counts()
+        for i in range(5):
+            self.make_submission(title=f'Extra{i}')
+        self.assertEqual(counts(), before)
+
     def post_assign(self, **over):
         data = {'submissions': [s.pk for s in self.subs], 'reviewers': [r.pk for r in self.revs]}
         data.update(over)
@@ -236,7 +338,8 @@ class OrganiserViewTests(ReviewBase):
         self.assertIn('Dear r', body)
         self.assertIn('3 new abstract(s)', mail.outbox[0].subject)
         self.assertIn(reverse('submissions_my_reviews'), body)
-        self.assertTrue(body.index('#1') < body.index('#2') < body.index('#3'))
+        ids = [f'#{s.submission_id} ' for s in sorted(self.subs, key=lambda s: s.number)]
+        self.assertTrue(body.index(ids[0]) < body.index(ids[1]) < body.index(ids[2]))
         logs = EmailLog.objects.filter(template_slug='reviewer_assigned')
         self.assertEqual((logs.count(), logs.filter(status='sent').count()), (2, 2))
         self.assertTrue(all(log.submission_id is None for log in logs))
@@ -260,7 +363,7 @@ class OrganiserViewTests(ReviewBase):
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(ReviewAssignment.objects.count(), 6)
         create_default_templates(self.edition)
-        User.objects.filter(pk=self.revs[0].pk).update(email='')
+        ReviewCommitteeMember.objects.filter(pk=self.revs[0].pk).update(email='')
         ReviewAssignment.objects.all().delete()
         self.post_assign(notify='on')
         self.assertEqual([m.to[0] for m in mail.outbox], ['r1@rev.org'])

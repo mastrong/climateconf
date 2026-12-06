@@ -5,7 +5,7 @@
 
 {% for s in submissions %}
   <div class="sub-card">
-    <h3>#{{ s.number }} · {{ s.title }}</h3>
+    <h3>#{{ s.submission_id }} · {{ s.title }}</h3>
     <span class="sub-status">{{ s.get_status_display }}</span>
     <span class="sub-help"> {{ s.presentation_type }}{% if s.track %} · {{ s.track.name }}{% endif %}</span>
     <p class="sub-help">{% for a in s.authors.all %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>

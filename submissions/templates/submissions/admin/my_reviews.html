@@ -11,7 +11,7 @@
         <tbody>
         {% for a in assignments %}
           <tr>
-            <td>{{ a.submission.number }}</td>
+            <td>{{ a.submission.submission_id }}</td>
             <td>{{ a.submission.title }}</td>
             <td>{{ a.submission.track.name|default:"" }}</td>
             <td>{{ a.submission.edition.year }}</td>

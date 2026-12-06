@@ -32,7 +32,7 @@
 
     <form method="post" novalidate>
       {% csrf_token %}
-      <p class="rv-muted">1. Tick the abstracts. 2. Choose reviewers below. Withdrawn abstracts are hidden. Conflicts of interest (same email or affiliation as an author) are skipped automatically.</p>
+      <p class="rv-muted">1. Tick the abstracts. 2. Choose reviewers below. Withdrawn abstracts are hidden. Conflicts of interest (same email or affiliation as an author) are skipped automatically. ✓ marks a reviewer who has completed their review.</p>
       <table class="rv-table">
         <thead>
           <tr><th><input type="checkbox" id="rv-all" aria-label="Select all"></th><th>#</th><th>Title</th><th>Track</th><th>Status</th><th>Reviewers</th></tr>
@@ -41,11 +41,11 @@
         {% for row in rows %}
           <tr>
             <td><input type="checkbox" name="submissions" value="{{ row.submission.pk }}" class="rv-pick"></td>
-            <td>{{ row.submission.number }}</td>
+            <td>{{ row.submission.submission_id }}</td>
             <td>{{ row.submission.title }}</td>
             <td>{{ row.submission.track.name|default:"" }}</td>
             <td><span class="rv-pill">{{ row.submission.get_status_display }}</span></td>
-            <td>{{ row.count }}{% if row.reviewers %} <span class="rv-muted">({% for r in row.reviewers %}{{ r.get_full_name|default:r.get_username }}{% if not forloop.last %}, {% endif %}{% endfor %})</span>{% endif %}</td>
+            <td>{{ row.count }}{% if row.count %} <span class="rv-muted">· {{ row.completed }} done</span>{% endif %}{% if row.reviewers %}<br><span class="rv-muted">{% for r in row.reviewers %}{{ r.member.name }}{% if r.done %} <span title="Review completed" aria-label="review completed">✓</span>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</td>
           </tr>
         {% empty %}
           <tr><td colspan="6">No abstracts match.</td></tr>
@@ -54,13 +54,14 @@
       </table>
 
       <h2 style="margin-top:1.5rem">Reviewers</h2>
+      {% if members_without_email %}<p class="rv-muted">{{ members_without_email }} committee member{{ members_without_email|pluralize }} for this edition {{ members_without_email|pluralize:"has,have" }} no email yet or a deactivated account, so can't be assigned. Add an email under People &rarr; Review committee, or reactivate the account under Settings &rarr; Users.</p>{% endif %}
       {% if form.reviewers.field.queryset %}
         <ul class="fields">
           {% for field in form %}<li>{% include "wagtailadmin/shared/field.html" %}</li>{% endfor %}
         </ul>
         <button type="submit" class="button">Assign</button>
       {% else %}
-        <p>No reviewers yet. Create users under Settings &rarr; Users and add them to the <strong>Reviewers</strong> group.</p>
+        <p>No reviewers yet. Add an email to people under People &rarr; <strong>Review committee</strong>: that gives them a login and lists them here.</p>
       {% endif %}
     </form>
     <script>
