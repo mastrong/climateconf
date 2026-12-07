@@ -651,10 +651,10 @@ footer {
   opacity: .85;
   transition: opacity .2s ease, filter .2s ease;
 }
-/* Row 2: exactly 5 logos in one row */
+/* Row 2: exactly 6 logos in one row */
 .logo-row {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 1.5rem;
   width: 100%;
   min-width: 0;
@@ -1059,6 +1059,11 @@ a:hover {
   text-align: center;
 }
 
+@media (max-width: 600px) {
+  .logo-row:not(.logo-row-hosts) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 @media (max-width: 480px) {
   .logo-row img {
     max-height: 40px;
