@@ -1328,21 +1328,3 @@ a:hover {
   background: #fdb841;
   box-shadow: 0 0 0 4px rgba(253,184,65,.3);
 }
-
-/* Link to the previous edition (under "About the Conference") */
-.past-link {
-  display: table;          /* shrink-wraps and centers via auto margins */
-  margin: 0 auto 1.5rem;
-  padding: 8px 16px;
-  border: 1px solid rgba(255,255,255,.55);
-  border-radius: 999px;
-  color: #fff;
-  font-weight: 700;
-  font-size: .9rem;
-  transition: background .15s ease;
-}
-
-.past-link:hover {
-  background: rgba(255,255,255,.15);
-  border-color: #fdb841;
-}
