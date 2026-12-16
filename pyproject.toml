@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.14"
 dependencies = [
+    "daphne>=4.2.3",
     "django>=6.1,<6.2",
     "django-crispy-forms>=2.5",
     "gunicorn>=23.0.0",
