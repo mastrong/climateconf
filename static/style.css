@@ -803,11 +803,12 @@ footer {
 /* KEY TOPICS */
 .structure-topics {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: .4rem 2rem;
+  grid-template-columns: repeat(3, auto);
+  justify-content: center;
+  gap: .4rem 3rem;
   list-style: none;
   padding-left: 0;
-  margin: .5rem 0 0;
+  margin: 1rem 0 0;
 }
 
 .structure-topics li {
@@ -917,6 +918,8 @@ section {
 @media (max-width: 600px) {
   .structure-topics {
     grid-template-columns: repeat(2, 1fr);
+    justify-content: stretch;
+    gap: .4rem 1.5rem;
   }
 }
 
