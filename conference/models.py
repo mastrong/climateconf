@@ -74,7 +74,8 @@ class Person(models.Model):
     ROLES = [(ORGANISER, 'Organising committee'), (KEYNOTE, 'Featured speaker')]
 
     edition = models.ForeignKey(Edition, on_delete=models.CASCADE, related_name='people')
-    role = models.CharField(max_length=20, choices=ROLES, default=ORGANISER)
+    role = models.CharField(max_length=20, choices=ROLES, default=ORGANISER, blank=True,
+                            help_text='Leave blank to keep this person off the speakers and committee lists')
     name = models.CharField(max_length=200)
     affiliation = models.CharField(max_length=300, blank=True)
     photo = models.ForeignKey('wagtailimages.Image', null=True, blank=True, on_delete=models.SET_NULL,
