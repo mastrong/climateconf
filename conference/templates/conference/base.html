@@ -32,13 +32,12 @@
           <a href="/#about">About the Conference</a>
           <a href="/#organizers">Organising Committee</a>
           {% about_pages as about %}
-          {# TEMP: hiding General Information, Terms and Conditions, Privacy Policy. Remove the slug check to restore. #}
-          {% for item in about %}{% if item.slug not in "info,terms-conditions,privacy"|split_csv %}<a href="{% pageurl item %}">{{ item.title }}</a>{% endif %}{% endfor %}
+          {% for item in about %}<a href="{% pageurl item %}">{{ item.title }}</a>{% endfor %}
         </div>
       </div>
       {% menu_pages as menu %}
-      {# TEMP: hiding Programme and Submissions. Remove the slug check to restore. #}
-      {% for item in menu %}{% if item.slug not in "programme,submissions"|split_csv %}<a class="link" href="{% pageurl item %}">{{ item.title }}</a>{% endif %}{% endfor %}
+      {# TEMP: hiding Programme. Remove the slug check to restore. #}
+      {% for item in menu %}{% if item.slug != "programme" %}<a class="link" href="{% pageurl item %}">{{ item.title }}</a>{% endif %}{% endfor %}
       {% with s=settings.conference.SiteSettings %}{% if s.past_edition_url %}<a class="past-link" href="{{ s.past_edition_url }}">{{ s.past_edition_label }} &rarr;</a>{% endif %}{% endwith %}
     </div>
     <button class="nav-toggle" aria-label="Toggle navigation">
