@@ -402,7 +402,7 @@ class SiteSettings(ClusterableModel, BaseSiteSetting):
             FieldPanel('facebook_url'), FieldPanel('mastodon_url'),
         ], heading='Social links'),
         MultiFieldPanel([FieldPanel('past_edition_label'), FieldPanel('past_edition_url')],
-                        heading='Link to previous edition (footer)'),
+                        heading='Link to previous edition (top nav)'),
         InlinePanel('partner_logos', label='Partner logo'),
     ]
 

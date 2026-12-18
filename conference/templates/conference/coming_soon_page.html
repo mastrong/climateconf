@@ -12,6 +12,8 @@
       <div id="vcLogoHeader" class="vc-logo"></div>
       <span class="brand-title">{{ page.headline }}</span>
     </span>
+    <div class="spacer"></div>
+    {% with s=settings.conference.SiteSettings %}{% if s.past_edition_url %}<a class="past-link" href="{{ s.past_edition_url }}">{{ s.past_edition_label }} &rarr;</a>{% endif %}{% endwith %}
   </div>
 </nav>
 {% endblock %}
@@ -39,7 +41,6 @@
   <div class="container">
     <div>
       <h2>{{ page.about_heading }}</h2>
-      {% with s=settings.conference.SiteSettings %}{% if s.past_edition_url %}<a class="past-link" href="{{ s.past_edition_url }}">{{ s.past_edition_label }} &rarr;</a>{% endif %}{% endwith %}
       <div class="desc-body">{{ page.about_body|richtext }}</div>
       {% if page.about_callout %}<div class="callout callout--dark">{{ page.about_callout|richtext }}</div>{% endif %}
     </div>

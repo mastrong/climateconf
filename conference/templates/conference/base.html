@@ -39,6 +39,7 @@
       {% menu_pages as menu %}
       {# TEMP: hiding Programme and Submissions. Remove the slug check to restore. #}
       {% for item in menu %}{% if item.slug not in "programme,submissions"|split_csv %}<a class="link" href="{% pageurl item %}">{{ item.title }}</a>{% endif %}{% endfor %}
+      {% with s=settings.conference.SiteSettings %}{% if s.past_edition_url %}<a class="past-link" href="{{ s.past_edition_url }}">{{ s.past_edition_label }} &rarr;</a>{% endif %}{% endwith %}
     </div>
     <button class="nav-toggle" aria-label="Toggle navigation">
       <span></span><span></span><span></span>

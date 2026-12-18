@@ -1044,24 +1044,30 @@ section {
   #about .desc-body p:first-of-type { font-size: 1.2rem; }
 }
 
-/* Link to the previous edition (under the About heading) */
-.past-link {
-  display: table;          /* shrink-wraps and centers via auto margins */
-  margin: 0 auto 1.5rem;
-  padding: 8px 16px;
-  border: 1px solid var(--on-dark-line);
+/* Link to the previous edition (pill in the top nav) */
+.nav .past-link {
+  align-self: center;
+  padding: 6px 14px;
+  border: 1px solid var(--crimson-dark);
   border-radius: var(--r-pill);
-  background: var(--on-dark-fill);
-  color: var(--on-dark);
+  color: var(--crimson-dark);
   font-weight: 700;
-  font-size: .9rem;
+  font-size: .85rem;
+  white-space: nowrap;
   transition: background .15s ease;
 }
 
-.past-link:hover {
-  background: var(--on-dark-fill-hover);
-  border-color: var(--gold);
-  color: var(--on-dark);
+.nav .past-link:hover {
+  background: var(--blush);
+  color: var(--crimson-dark);
+}
+
+@media (max-width: 768px) {
+  .nav-links a.past-link {
+    width: auto;
+    padding: 6px 14px;
+    margin-top: .5rem;
+  }
 }
 
 /* CALLOUT: one recipe. Light by default (content pages, form messages);
