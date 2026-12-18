@@ -12,7 +12,7 @@
           <div class="institution-multi-logos">
             {% for l in inst.logos.all %}
             <a href="{{ l.href|default:'#' }}" target="_blank" rel="noopener noreferrer">
-              <div class="institution-logo" style="background-image:url('{{ l.image.file.url }}')"></div>
+              <div class="institution-logo" role="img" aria-label="{{ l.alt_text }}" style="background-image:url('{{ l.image.file.url }}')"></div>
             </a>
             {% endfor %}
           </div>

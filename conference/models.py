@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
+from django.utils.functional import cached_property
 from modelcluster.fields import ParentalKey
 from modelcluster.models import ClusterableModel
 from wagtail.admin.panels import FieldPanel, InlinePanel, MultiFieldPanel
@@ -235,15 +236,21 @@ class Institution(ClusterableModel):
         ordering = ['category', 'sort_order']
 
     def __str__(self):
-        return self.name
+        # Year disambiguates the same institution across editions (e.g. in the partner-logo picker)
+        return f'{self.name} ({self.category.edition.year})'
 
 
 class InstitutionLogo(Orderable):
     institution = ParentalKey(Institution, on_delete=models.CASCADE, related_name='logos')
     image = models.ForeignKey('wagtailimages.Image', on_delete=models.CASCADE, related_name='+')
     href = models.URLField(blank=True)
+    alt = models.CharField(max_length=100, blank=True, help_text='Defaults to the institution name.')
 
-    panels = [FieldPanel('image'), FieldPanel('href')]
+    panels = [FieldPanel('image'), FieldPanel('href'), FieldPanel('alt')]
+
+    @property
+    def alt_text(self):
+        return self.alt or f'{self.institution.name} logo'
 
 
 # ---------------------------------------------------------------------------
@@ -411,12 +418,43 @@ class PartnerLogo(Orderable):
     ROWS = [('wide', 'Top row (large)'), ('row', 'Second row'), ('hosts', 'Third row (hosts)')]
 
     settings = ParentalKey(SiteSettings, on_delete=models.CASCADE, related_name='partner_logos')
-    image = models.ForeignKey('wagtailimages.Image', on_delete=models.CASCADE, related_name='+')
+    institution = models.ForeignKey(
+        Institution, on_delete=models.CASCADE, null=True, blank=True, related_name='partner_logos',
+        help_text="Use this institution's first logo, link and alt text. Fill the fields below only to override.")
+    image = models.ForeignKey('wagtailimages.Image', on_delete=models.CASCADE, null=True, blank=True,
+                              related_name='+')
     href = models.URLField(blank=True)
     alt = models.CharField(max_length=100, blank=True)
     row = models.CharField(max_length=10, choices=ROWS, default='row')
 
-    panels = [FieldPanel('image'), FieldPanel('href'), FieldPanel('alt'), FieldPanel('row')]
+    panels = [FieldPanel('institution'), FieldPanel('image'), FieldPanel('href'), FieldPanel('alt'),
+              FieldPanel('row')]
+
+    def clean(self):
+        super().clean()
+        if not self.image_id and not self.institution_id:
+            raise ValidationError('Choose an institution or an image.')
+        if not self.image_id and not self.institution.logos.exists():
+            raise ValidationError({'institution': 'This institution has no logo yet. Add one, or choose an image.'})
+
+    @cached_property
+    def _institution_logo(self):
+        return self.institution.logos.first() if self.institution_id else None
+
+    @property
+    def display_image(self):
+        logo = self._institution_logo
+        return self.image or (logo.image if logo else None)
+
+    @property
+    def display_href(self):
+        logo = self._institution_logo
+        return self.href or (logo.href if logo else '')
+
+    @property
+    def display_alt(self):
+        logo = self._institution_logo
+        return self.alt or (logo.alt_text if logo else '')
 
 
 # ---------------------------------------------------------------------------

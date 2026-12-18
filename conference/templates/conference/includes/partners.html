@@ -5,18 +5,18 @@
   <div class="container">
     <div class="logo-wrapper">
       <div class="logo-wide">
-        {% for l in s.partner_logos.all %}{% if l.row == 'wide' %}
-        <a href="{{ l.href }}">{% image l.image max-600x200 alt=l.alt %}</a>
+        {% for l in s.partner_logos.all %}{% if l.row == 'wide' and l.display_image %}
+        <a href="{{ l.display_href }}">{% image l.display_image max-600x200 alt=l.display_alt %}</a>
         {% endif %}{% endfor %}
       </div>
       <div class="logo-row">
-        {% for l in s.partner_logos.all %}{% if l.row == 'row' %}
-        <a href="{{ l.href }}">{% image l.image max-400x150 alt=l.alt %}</a>
+        {% for l in s.partner_logos.all %}{% if l.row == 'row' and l.display_image %}
+        <a href="{{ l.display_href }}">{% image l.display_image max-400x150 alt=l.display_alt %}</a>
         {% endif %}{% endfor %}
       </div>
       <div class="logo-row logo-row-hosts">
-        {% for l in s.partner_logos.all %}{% if l.row == 'hosts' %}
-        <a href="{{ l.href }}">{% image l.image max-400x150 alt=l.alt %}</a>
+        {% for l in s.partner_logos.all %}{% if l.row == 'hosts' and l.display_image %}
+        <a href="{{ l.display_href }}">{% image l.display_image max-400x150 alt=l.display_alt %}</a>
         {% endif %}{% endfor %}
       </div>
     </div>
